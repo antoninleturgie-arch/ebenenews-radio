@@ -17,7 +17,9 @@
     const withoutPrefix = raw
       .replace(/^flash automatique\s*:\s*/i, "")
       .replace(/\s*source\s*:\s*[^.]*\.?\s*$/i, "");
-    return normalize(withoutPrefix || item.sourceTitle || raw);
+    const source = normalize(item.source || "");
+    const content = normalize(withoutPrefix || item.sourceTitle || raw);
+    return source + "::" + content;
   }
 
   function tokens(item) {
@@ -30,8 +32,8 @@
   function sameFeed(a, b) {
     const sourceA = normalize(a.source || "");
     const sourceB = normalize(b.source || "");
-    return (sourceA && sourceA === sourceB) ||
-      (a.kind === "auto-news" && b.kind === "auto-news");
+    if (sourceA || sourceB) return Boolean(sourceA && sourceA === sourceB);
+    return a.kind === "auto-news" && b.kind === "auto-news";
   }
 
   function isNearDuplicate(a, b) {
@@ -49,7 +51,7 @@
     return items.filter((item) => {
       if (!item || typeof item !== "object") return false;
       const key = fingerprint(item);
-      if (!key || seenKeys.has(key)) return false;
+      if (!key || key === "::" || seenKeys.has(key)) return false;
       const candidate = { item, tokens: tokens(item) };
       if (kept.some((previous) => isNearDuplicate(candidate, previous))) return false;
       seenKeys.add(key);
