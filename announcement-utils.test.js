@@ -25,7 +25,7 @@ test("ne conserve qu'une occurrence d'un même résumé RSS malgré des titres d
   assert.deepEqual(uniqueAnnouncements([first, duplicate, distinct]), [first, distinct]);
 });
 
-test("fusionne des titres RSS proches partageant le même résumé", () => {
+test("fusionne des titres RSS proches partageant le même résumé et la même source", () => {
   const shared = "L’avant-match de Ligue Europa entre Marseille et le Levski a été émaillé d’incidents importants entre supporteurs des deux équipes, avec des bagarres et des jets de projectiles et de fumigènes.";
   const first = {
     kind: "auto-news", source: "Le Monde",
@@ -41,6 +41,28 @@ test("fusionne des titres RSS proches partageant le même résumé", () => {
   };
 
   assert.deepEqual(uniqueAnnouncements([first, second, third]), [first]);
+});
+
+test("préserve deux annonces très proches provenant de sources différentes", () => {
+  const shared = "Une information détaillée concernant les transports régionaux et les perturbations annoncées pour plusieurs lignes pendant la journée.";
+  const first = {
+    kind: "auto-news", source: "Le Monde",
+    text: "Flash automatique : Perturbations dans les transports régionaux. " + shared + " Source : Le Monde."
+  };
+  const second = {
+    kind: "auto-news", source: "France Info",
+    text: "Flash automatique : Perturbations des transports régionaux. " + shared + " Source : France Info."
+  };
+
+  assert.deepEqual(uniqueAnnouncements([first, second]), [first, second]);
+});
+
+test("préserve un contenu identique lorsqu'il est attribué à deux sources distinctes", () => {
+  const text = "Flash automatique : Une annonce identique reprise par deux rédactions. Source : ";
+  const first = { kind: "auto-news", source: "Le Monde", text: text + "Le Monde." };
+  const second = { kind: "auto-news", source: "France Info", text: text + "France Info." };
+
+  assert.deepEqual(uniqueAnnouncements([first, second]), [first, second]);
 });
 
 test("normalise les accents, la casse, la ponctuation et les espaces", () => {
