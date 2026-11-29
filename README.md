@@ -28,3 +28,7 @@ Lire [SECURITY.md](SECURITY.md). Ne jamais mettre de secrets dans le HTML/JavaSc
 
 ## Fichiers audio
 Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. Ne pas considérer un fichier texte portant l'extension `.mp3` comme un morceau exploitable. Ajouter uniquement des médias que tu as le droit de diffuser.
+
+## Dernière maintenance
+
+- [Rapport du 29 novembre 2026](./MAINTENANCE-2026-11-29.md)
