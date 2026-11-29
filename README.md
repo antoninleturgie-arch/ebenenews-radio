@@ -10,7 +10,7 @@ Site radio en français, publié avec GitHub Pages.
 - Le lecteur n'essaie pas de lancer automatiquement le son.
 
 ## Jeux
-- Page `jeux.html` avec quiz, jeu de mémoire et test de réflexes.
+- Page `jeux.html` avec quiz, jeu de mémoire, test de réflexes et code secret ninja.
 - Commandes tactiles et clavier, sans compte ni service externe.
 - Le meilleur temps du test de réflexes est conservé localement sur l'appareil.
 
