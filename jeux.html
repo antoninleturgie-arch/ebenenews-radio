@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Trois mini-jeux gratuits Ébénénews 72.8, jouables sur téléphone et ordinateur.">
+<meta name="description" content="Quatre mini-jeux gratuits Ébénénews 72.8, jouables sur téléphone et ordinateur.">
 <meta name="theme-color" content="#111111">
 <title>Jeux — Ébénénews 72.8</title>
 <style>
@@ -39,8 +39,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .reflex-button.ready{background:#176a39}
 .reflex-button:disabled{opacity:1}
 .small{font-size:.9rem;color:var(--muted)}
+.code-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;max-width:560px;margin-top:16px}.code-form label{grid-column:1/-1;font-weight:700}.code-form input{width:100%;min-height:48px;padding:11px 13px;border:1px solid #655323;border-radius:11px;background:#090909;color:#fff;font:inherit;letter-spacing:.18em}.code-form input:focus-visible{outline:3px solid #fff;outline-offset:3px}.code-history{display:grid;gap:7px;padding-left:22px;color:var(--muted)}
 footer{text-align:center;color:#888;padding:12px}
-@media(max-width:560px){main{padding:10px}.game-panel,header,.game-nav{padding:15px;border-radius:14px}.answers{grid-template-columns:1fr}.memory-grid{gap:7px}.memory-card{min-height:72px;padding:8px}}
+@media(max-width:560px){main{padding:10px}.game-panel,header,.game-nav{padding:15px;border-radius:14px}.answers{grid-template-columns:1fr}.memory-grid{gap:7px}.memory-card{min-height:72px;padding:8px}.code-form{grid-template-columns:1fr}.code-form label{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -56,6 +57,7 @@ footer{text-align:center;color:#888;padding:12px}
 <button type="button" data-game="quiz" aria-pressed="true">Quiz ninja</button>
 <button type="button" data-game="memory" aria-pressed="false">Mémoire</button>
 <button type="button" data-game="reflex" aria-pressed="false">Réflexes</button>
+<button type="button" data-game="code" aria-pressed="false">Code ninja</button>
 </nav>
 
 <section class="game-panel" id="panel-quiz">
@@ -87,15 +89,31 @@ footer{text-align:center;color:#888;padding:12px}
 <p id="reflexResult" class="status" role="status" aria-live="polite">Ton meilleur temps sur cet appareil : <strong id="reflexBest">—</strong></p>
 </section>
 
+<section class="game-panel" id="panel-code" hidden>
+<h2>Code ninja</h2>
+<p class="muted">Trouve le code secret de trois chiffres distincts. Tu as huit essais. Les indices indiquent combien de chiffres sont bien placés ou présents ailleurs.</p>
+<form id="codeForm" class="code-form">
+<label for="codeGuess">Ta proposition (trois chiffres)</label>
+<input id="codeGuess" type="text" inputmode="numeric" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false" required aria-describedby="codeHelp">
+<button id="codeSubmit" type="submit">Vérifier</button>
+</form>
+<p id="codeHelp" class="small">Les zéros au début sont acceptés. Aucun résultat n’est envoyé au serveur.</p>
+<p id="codeStats" class="status" role="status" aria-live="polite">Il te reste 8 essais.</p>
+<ol id="codeHistory" class="code-history" aria-label="Historique des propositions"></ol>
+<div class="actions"><button id="codeReset" class="secondary" type="button">Nouvelle partie</button></div>
+</section>
+
 <footer>Les résultats restent sur cet appareil. Bonne partie sur Ébénénews 72.8 !</footer>
 </main>
 
+<script src="./secret-code.js"></script>
 <script>
 const tabs = Array.from(document.querySelectorAll("[data-game]"));
 const panels = {
   quiz: document.getElementById("panel-quiz"),
   memory: document.getElementById("panel-memory"),
-  reflex: document.getElementById("panel-reflex")
+  reflex: document.getElementById("panel-reflex"),
+  code: document.getElementById("panel-code")
 };
 function showGame(name) {
   tabs.forEach(function(tab) {
@@ -349,6 +367,78 @@ reflexButton.addEventListener("click", function() {
   }
 });
 loadBest();
+
+
+/* Code ninja */
+const codeForm = document.getElementById("codeForm");
+const codeInput = document.getElementById("codeGuess");
+const codeSubmit = document.getElementById("codeSubmit");
+const codeStats = document.getElementById("codeStats");
+const codeHistory = document.getElementById("codeHistory");
+const codeReset = document.getElementById("codeReset");
+const CODE_MAX_ATTEMPTS = 8;
+let secretCodeValue = "";
+let codeAttempts = 0;
+let codeSolved = false;
+
+function resetCodeGame(focusInput) {
+  secretCodeValue = window.EbeneSecretCode.generateSecret();
+  codeAttempts = 0;
+  codeSolved = false;
+  codeHistory.replaceChildren();
+  codeInput.value = "";
+  codeInput.disabled = false;
+  codeSubmit.disabled = false;
+  codeStats.textContent = "Il te reste " + CODE_MAX_ATTEMPTS + " essais.";
+  if (focusInput) codeInput.focus();
+}
+
+codeInput.addEventListener("input", function() {
+  codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 3);
+});
+
+codeForm.addEventListener("submit", function(event) {
+  event.preventDefault();
+  if (codeSolved || codeAttempts >= CODE_MAX_ATTEMPTS) return;
+
+  const guess = codeInput.value.trim();
+  if (!window.EbeneSecretCode.isValidGuess(guess)) {
+    codeStats.textContent = "Entre exactement trois chiffres.";
+    codeInput.focus();
+    return;
+  }
+
+  const result = window.EbeneSecretCode.scoreGuess(secretCodeValue, guess);
+  if (!result) {
+    codeStats.textContent = "Cette proposition n’est pas valide.";
+    return;
+  }
+
+  codeAttempts += 1;
+  const entry = document.createElement("li");
+  entry.textContent = "Essai " + codeAttempts + " — " + guess + " : " +
+    result.exact + " bien placé(s), " + result.misplaced + " présent(s) ailleurs.";
+  codeHistory.appendChild(entry);
+  codeInput.value = "";
+
+  if (result.solved) {
+    codeSolved = true;
+    codeStats.textContent = "Bravo ! Tu as trouvé le code en " + codeAttempts + " essai(s).";
+    codeInput.disabled = true;
+    codeSubmit.disabled = true;
+  } else if (codeAttempts >= CODE_MAX_ATTEMPTS) {
+    codeStats.textContent = "Partie terminée. Le code était " + secretCodeValue + ".";
+    codeInput.disabled = true;
+    codeSubmit.disabled = true;
+  } else {
+    codeStats.textContent = "Il te reste " + (CODE_MAX_ATTEMPTS - codeAttempts) + " essais.";
+    codeInput.focus();
+  }
+});
+
+codeReset.addEventListener("click", function() { resetCodeGame(true); });
+resetCodeGame(false);
+
 </script>
 </body>
 </html>
