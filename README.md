@@ -29,6 +29,12 @@ Lire [SECURITY.md](SECURITY.md). Ne jamais mettre de secrets dans le HTML/JavaSc
 ## Fichiers audio
 Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. Ne pas considérer un fichier texte portant l'extension `.mp3` comme un morceau exploitable. Ajouter uniquement des médias que tu as le droit de diffuser.
 
+## Fréquentation
+
+- visit-tracker.js compte les chargements des pages publiques et les agrège par page et par jour.
+- Le compteur applicatif ne stocke ni cookie, ni identifiant visiteur, ni adresse IP ; les agrégats sont conservés 90 jours.
+- Les chiffres sont des pages vues, pas des visiteurs uniques, et peuvent inclure les rechargements.
+
 ## Dernière maintenance
 
-- [Rapport du 29 novembre 2026](./MAINTENANCE-2026-11-29.md)
+- [Rapport du 1er décembre 2026](./MAINTENANCE-2026-12-01.md)
