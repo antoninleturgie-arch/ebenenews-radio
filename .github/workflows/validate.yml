@@ -26,6 +26,8 @@ jobs:
           test -s announcement-utils.test.js
           test -s secret-code.js
           test -s secret-code.test.js
+          test -s visit-tracker.js
+          test -s visit-tracker.test.js
           test -s streaming/README.md
           test -s SECURITY.md
           grep -q 'setupDirectStream' radio.html
@@ -38,6 +40,9 @@ jobs:
           grep -q 'id="panel-memory"' jeux.html
           grep -q 'id="panel-reflex"' jeux.html
           grep -q 'id="panel-code"' jeux.html
+          grep -q 'visit-tracker.js' radio.html
+          grep -q 'visit-tracker.js' jeux.html
+          grep -q 'visit-tracker.js' author-studio.html
           grep -q 'RADIO_CONFIG' radio-config.js
           grep -q 'streamUrl' radio-config.js
       - name: Vérifier la syntaxe JavaScript
@@ -46,7 +51,8 @@ jobs:
           node --check radio-config.js
           node --check announcement-utils.js
           node --check secret-code.js
-          node --test announcement-utils.test.js secret-code.test.js
+          node --check visit-tracker.js
+          node --test announcement-utils.test.js secret-code.test.js visit-tracker.test.js
           node --check server-bridge.js
           python3 - <<'PY'
           from pathlib import Path
