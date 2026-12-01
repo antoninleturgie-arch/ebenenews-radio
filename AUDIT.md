@@ -457,3 +457,45 @@ Conserver le code et les médias utiles ; ne supprimer aucun ZIP ni fichier musi
 7. **P2 — Chat historique :** garder l'ancien stockage intact jusqu'à sauvegarde et comparaison ; ne pas supprimer les 10 messages du chat public.
 8. **P2 — Programmes et animateur :** ajouter une programmation réelle et améliorer les annonces sans interrompre les musiques.
 9. **P3 — Qualité :** tester les jeux, le lecteur et le Studio Auteur sur appareils réels ; examiner l'avertissement Node `punycode` avant toute mise à jour de dépendance.
+
+
+# Passage de maintenance — 1er décembre 2026
+
+## Amélioration livrée en préparation : mesure agrégée des pages vues
+- Le tableau de bord administrateur ne disposait pas encore d'un compteur de visites du site.
+- Ajout sur une branche Val Town isolée d'un endpoint public POST /api/visit qui accepte uniquement les chemins des pages publiques Ébénénews et l'origine GitHub Pages.
+- Le compteur stocke seulement un total par date et par page. Il ne stocke ni cookie, ni identifiant visiteur, ni adresse IP dans sa table applicative. Les agrégats de plus de 90 jours sont purgés.
+- Le tableau de bord expose les pages vues aujourd'hui, sur 7 jours et sur 30 jours. Ce sont des chargements de page, pas des visiteurs uniques ; les rechargements sont comptés.
+- Le site public envoie uniquement le chemin de la page, sans query string, cookie, compte ou référent.
+- Le changement est resté sur les branches visits-2026-12-01 (Val Town) et maintenance/visits-2026-12-01 (GitHub) pendant les tests ; aucune donnée de visite de production n'a été créée artificiellement.
+
+## État observé avant fusion
+- Dépôt GitHub : main au commit 7dc2b42aac606aa79ccea73d37da8e7e668ff5dc ; dernière CI observée, run 72, conclusion success.
+- Pages publiques testées via récupération HTTP : accueil 200, radio.html 200, jeux.html 200. Le contenu de la page Jeux affiche bien quatre jeux.
+- Val Town ninjantox/ebenenews-radio : main.ts version 187, listener-accounts.ts version 190, live-chat.ts version 158, broadcast-control.ts version 164.
+- API /api/health 200 ; /api/content 200 avec 3 morceaux, 0 programme et 9 annonces RSS ; /api/radio-state 200, mode logique music.
+- Contrôle direct /status 200, statut off ; le service Direct Express répond 200 à sa racine.
+- Sans session : /api/account/me 401, /api/admin/stats 403, /api/author/stats 401, comptes auditeurs /me 401.
+- Comptages SQLite : 4 comptes (2 admin, 2 auteur), 10 messages de chat, 9 sessions d'écoute historiques, 4 lignes de récompense, 0 ligne d'écoute auteur et 3 dépôts auteur.
+- Aucun compte de test, message, point ou enregistrement d'écoute n'a été créé.
+
+## Tests sur la branche Val Town
+- visit-analytics-check.ts : PASS (liste blanche des pages, normalisation des chemins, fenêtres 7/30 jours et rétention 90 jours).
+- /api/health sur la branche : HTTP 200.
+- /api/admin/stats sans session sur la branche : HTTP 403.
+- POST /api/visit avec un chemin invalide : HTTP 400 ; aucune insertion n'est effectuée avant la validation.
+- Aucun POST valide n'a été envoyé afin de ne pas créer une page vue artificielle dans la base.
+
+## Sécurité administrateur et diffusion
+- La variable d'environnement EBENE_ADMIN_PASSWORD est présente et non vide dans les métadonnées Val Town, mais sa valeur n'a pas été lue. Elle est décrite comme secret des réponses administrateur du chat et ne prouve pas le fonctionnement du mot de passe du compte principal.
+- Aucune connexion propriétaire réussie n'a été testée ; aucun mot de passe n'a été lu, deviné, réinitialisé ou modifié.
+- radio-config.js conserve streamUrl vide et le transport du direct reste not-configured. Les récompenses restent désactivées.
+
+## Priorités de reprise
+1. P0 — Flux audio permanent : installer un serveur média réellement actif, puis tester le flux depuis un réseau extérieur.
+2. P1 — Statistiques d'écoute : mesurer les auditeurs et durées depuis le serveur média ; ne pas confondre pages vues, comptes et auditeurs en direct.
+3. P1 — Récompenses : garder le crédit verrouillé tant que la lecture n'est pas vérifiée côté serveur audio.
+4. P1 — Espace Auteur : alimenter les statistiques par contenu et vérifier l'isolation entre deux auteurs.
+5. P1 — Administration : tester une connexion propriétaire autorisée ; compléter ensuite titres populaires, programmes et activité du chat.
+6. P2 — Direct des auteurs et animateur IA : raccorder un vrai transport audio avant de présenter une session comme audible.
+7. P3 — Qualité : tester les quatre jeux, le lecteur et le Studio Auteur dans un vrai navigateur mobile et ordinateur.
