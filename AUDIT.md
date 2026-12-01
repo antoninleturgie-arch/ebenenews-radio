@@ -508,3 +508,9 @@ Conserver le code et les médias utiles ; ne supprimer aucun ZIP ni fichier musi
 - La table radio_site_visits n'existe pas encore : aucun chargement réel n'a été compté par le compteur au moment du contrôle, et aucun événement de test valide n'a été injecté. Les pages vues seront agrégées par page et par jour après les premières visites réelles.
 - Le tableau de bord indique des pages vues, pas des visiteurs uniques. Le compteur applicatif ne conserve ni cookie, ni identifiant visiteur, ni adresse IP ; les agrégats sont purgés au-delà de 90 jours.
 - Le flux audio reste off/non configuré ; aucune récompense n'est réactivée. La prochaine priorité demeure le serveur audio permanent, puis les statistiques d'écoute réellement confirmées.
+
+
+## Précision de rétention — 1er décembre 2026
+- Revue de la fenêtre de purge : la borne a été ajustée de 90 à 89 jours en arrière afin de conserver exactement 90 dates calendaires, aujourd'hui inclus.
+- visit-analytics.ts et visit-analytics-check.ts sont en version 192 ; le test de la fenêtre corrigée réussit sur main.
+- La CI GitHub run 76 et le déploiement Pages run 115 ont réussi après la mise à jour des rapports.
