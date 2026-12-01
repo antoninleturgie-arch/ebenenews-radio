@@ -39,7 +39,7 @@
 
 ## Tests sur la branche Val Town
 
-- visit-analytics-check.ts : PASS.
+- visit-analytics-check.ts : PASS sur la branche avant fusion, puis de nouveau sur main après correction de la borne de rétention.
 - GET /api/health : HTTP 200.
 - GET /api/admin/stats sans session : HTTP 403.
 - POST /api/visit avec un chemin invalide : HTTP 400.
@@ -50,7 +50,7 @@
 - La variable EBENE_ADMIN_PASSWORD est présente et non vide dans les métadonnées Val Town ; sa valeur n'a pas été lue. Elle est destinée au chat administrateur et ne prouve pas le fonctionnement du compte propriétaire.
 - Aucune connexion administrateur réussie n'a été testée. Aucun secret n'a été lu ou modifié.
 - Le flux audio permanent n'est pas configuré ; les points d'écoute restent verrouillés.
-- Le PR GitHub #6 a été fusionné dans main au commit 077cba284a01e65cbda1da96ee13d51036e5a0af. La CI après fusion (run 74) et le déploiement Pages (run 113) ont réussi. Val Town main est en version 191. Les pages radio, jeux, Studio Auteur et le fichier visit-tracker.js répondent HTTP 200.
+- Le PR GitHub #6 a été fusionné dans main au commit 077cba284a01e65cbda1da96ee13d51036e5a0af. La CI après fusion (run 74) et le déploiement Pages (run 113) ont réussi. Val Town main.ts est en version 191 et le module visit-analytics.ts en version 192. Les pages radio, jeux, Studio Auteur et le fichier visit-tracker.js répondent HTTP 200.
 - La table radio_site_visits est encore absente dans SQLite : aucun POST valide n'a été envoyé pendant les tests, afin de ne pas créer de page vue artificielle. Les chiffres de fréquentation ne sont donc pas encore disponibles ; la table et les compteurs seront initialisés par les premiers chargements réels des pages.
 
 ## Vérifications après déploiement
@@ -60,6 +60,12 @@
 - POST /api/visit avec une page hors liste blanche : HTTP 400. Aucun POST valide n'a été envoyé.
 - Le compteur mesure des chargements de pages, pas des visiteurs uniques ; les rechargements sont comptés. Il ne stocke ni cookie, ni identifiant visiteur, ni adresse IP dans sa table applicative et conserve les agrégats 90 jours.
 - La variable EBENE_ADMIN_PASSWORD apparaît non vide dans les métadonnées des secrets Val Town. Sa valeur n'a pas été consultée ; elle est décrite comme secret des réponses administrateur du chat et ne valide pas la connexion du compte propriétaire.
+
+## Ajustement final de rétention
+
+- La borne de purge a été corrigée après revue : elle conserve exactement 90 jours calendaires (au lieu de 91 jours en comptant la date de départ).
+- visit-analytics.ts et visit-analytics-check.ts sont en version 192 ; le test de la fenêtre de rétention corrigée réussit.
+- Après actualisation des rapports, la validation GitHub run 76 et le déploiement Pages run 115 ont terminé avec succès.
 
 ## Prochaines priorités
 
