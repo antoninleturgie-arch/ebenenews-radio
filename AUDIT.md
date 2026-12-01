@@ -499,3 +499,12 @@ Conserver le code et les médias utiles ; ne supprimer aucun ZIP ni fichier musi
 5. P1 — Administration : tester une connexion propriétaire autorisée ; compléter ensuite titres populaires, programmes et activité du chat.
 6. P2 — Direct des auteurs et animateur IA : raccorder un vrai transport audio avant de présenter une session comme audible.
 7. P3 — Qualité : tester les quatre jeux, le lecteur et le Studio Auteur dans un vrai navigateur mobile et ordinateur.
+
+
+## Mise à jour après fusion et déploiement — 1er décembre 2026
+- PR #6 fusionnée : commit 077cba284a01e65cbda1da96ee13d51036e5a0af. Validation GitHub Actions run 74 : success. Déploiement GitHub Pages run 113 : success.
+- Val Town main passe en version 191. Le nouveau endpoint /api/visit est actif ; une page hors liste blanche renvoie HTTP 400. La santé du backend reste HTTP 200 et les statistiques admin sans session restent HTTP 403.
+- Les pages radio, jeux, Studio Auteur et le fichier visit-tracker.js répondent HTTP 200 sur GitHub Pages.
+- La table radio_site_visits n'existe pas encore : aucun chargement réel n'a été compté par le compteur au moment du contrôle, et aucun événement de test valide n'a été injecté. Les pages vues seront agrégées par page et par jour après les premières visites réelles.
+- Le tableau de bord indique des pages vues, pas des visiteurs uniques. Le compteur applicatif ne conserve ni cookie, ni identifiant visiteur, ni adresse IP ; les agrégats sont purgés au-delà de 90 jours.
+- Le flux audio reste off/non configuré ; aucune récompense n'est réactivée. La prochaine priorité demeure le serveur audio permanent, puis les statistiques d'écoute réellement confirmées.
