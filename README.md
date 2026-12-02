@@ -19,12 +19,13 @@ Le dépôt doit être publié depuis la branche `main` à la racine. Site : http
 
 ## Flux radio 24 h/24
 GitHub Pages héberge uniquement le site. Il ne lance pas un AutoDJ permanent.
-Pour diffuser le même programme à tous les auditeurs, installer AzuraCast ou Icecast + Liquidsoap sur un VPS/serveur toujours allumé, créer une playlist continue, puis renseigner l'URL publique dans `radio-config.js` (`streamUrl`).
+Pour diffuser le même programme à tous les auditeurs, installer AzuraCast ou Icecast + Liquidsoap sur un VPS/serveur toujours allumé, créer une playlist continue, puis renseigner l'URL publique du flux dans `radio-config.js` (`streamUrl`).
 
 Guide complet : [streaming/README.md](streaming/README.md).
 
 ## Sécurité
 Lire [SECURITY.md](SECURITY.md). Ne jamais mettre de secrets dans le HTML/JavaScript ou dans le dépôt. Une vraie connexion administrateur, un chat sécurisé et des statistiques globales nécessitent un backend.
+Le Studio Auteur n'affiche ses fonctions qu'aux comptes dont le rôle serveur est `author` ou `admin`. L'adresse e-mail seule ne donne pas de droit.
 
 ## Fichiers audio
 Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. Ne pas considérer un fichier texte portant l'extension `.mp3` comme un morceau exploitable. Ajouter uniquement des médias que tu as le droit de diffuser.
@@ -37,4 +38,4 @@ Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. 
 
 ## Dernière maintenance
 
-- [Rapport du 1er décembre 2026](./MAINTENANCE-2026-12-01.md)
+- [Rapport du 2 décembre 2026](./MAINTENANCE-2026-12-02.md)
