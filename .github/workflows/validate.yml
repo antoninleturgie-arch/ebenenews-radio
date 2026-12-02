@@ -21,6 +21,8 @@ jobs:
           test -s index.html
           test -s radio.html
           test -s jeux.html
+          test -s author-access.js
+          test -s author-access.test.js
           test -s radio-config.js
           test -s announcement-utils.js
           test -s announcement-utils.test.js
@@ -43,6 +45,12 @@ jobs:
           grep -q 'visit-tracker.js' radio.html
           grep -q 'visit-tracker.js' jeux.html
           grep -q 'visit-tracker.js' author-studio.html
+          grep -q 'author-access.js' author-studio.html
+          grep -q 'hasAuthorAccess' author-studio.html
+          if grep -q 'antonin.leturgie@gmail.com' author-studio.html; then
+            echo "Une exception d'accès par adresse e-mail est encore présente dans le Studio Auteur."
+            exit 1
+          fi
           grep -q 'RADIO_CONFIG' radio-config.js
           grep -q 'streamUrl' radio-config.js
       - name: Vérifier la syntaxe JavaScript
@@ -52,7 +60,8 @@ jobs:
           node --check announcement-utils.js
           node --check secret-code.js
           node --check visit-tracker.js
-          node --test announcement-utils.test.js secret-code.test.js visit-tracker.test.js
+          node --check author-access.js
+          node --test announcement-utils.test.js secret-code.test.js visit-tracker.test.js author-access.test.js
           node --check server-bridge.js
           python3 - <<'PY'
           from pathlib import Path
@@ -60,7 +69,7 @@ jobs:
           import subprocess
           import tempfile
 
-          for filename in ("radio.html", "jeux.html"):
+          for filename in ("radio.html", "jeux.html", "author-studio.html"):
               source = Path(filename).read_text(encoding="utf-8")
               scripts = re.findall(r"<script[^>]*>(.*?)</script>", source, re.I | re.S)
               inline_scripts = [script for script in scripts if script.strip()]
