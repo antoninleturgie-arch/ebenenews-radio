@@ -12,7 +12,7 @@
 </head>
 <body><main>
 <section class="hero"><div class="brand"><div class="logo" aria-hidden="true">📻</div><div><h1>Ébénénews 72.8</h1><div class="muted">La radio Ébénénews</div></div></div><div style="margin-top:17px"><span class="live"><span class="dot"></span> RADIO ÉBÉNÉNEWS</span></div><p class="muted">Musique, programmes et annonces.</p><div class="controls"><button id="adminEntry" class="admin-entry" type="button">🔐 Répondre au chat (admin)</button><a class="admin-entry" href="https://ninjantox--01a0952eaa1373ab8e304dff73c7b4f6.web.val.run/site?redirect=admin#account-form" target="_blank" rel="noopener noreferrer">Ouvrir l’administration complète</a>
-<a class="admin-entry" href="./jeux.html">🎮 Jouer aux jeux</a>
+<a class="admin-entry" href="./jeux.html" target="_blank" rel="noopener noreferrer">🎮 Jouer aux jeux (garder la radio)</a>
 <a class="admin-entry" href="./author-studio.html">🎙️ Studio des auteurs</a></div></section>
 <section class="card" style="margin-top:16px" aria-labelledby="directTitle">
 <h2 id="directTitle">Flux direct 24 h/24</h2>
@@ -34,7 +34,7 @@
   <div id="listenerAccountInfo" class="muted"></div>
  </div>
  <p><strong id="listenerPoints" style="font-size:28px;color:#d4af37">0 point</strong></p>
- <p class="muted">1 point toutes les 5 minutes d’écoute réelle du flux direct. Les morceaux choisis, les annonces, le chat et les autres pages ne rapportent aucun point.</p>
+ <p class="muted">1 point toutes les 5 minutes d’écoute réelle : le flux direct ou un morceau lancé manuellement compte. Aucun AutoDJ n’est nécessaire. Ouvrir une page ou laisser le son en pause ne rapporte rien.</p>
  <div id="listenerRewardStatus" class="status">Chargement des points…</div>
  <div id="listenerRewardFeatures" class="list"></div>
 </section>
@@ -499,9 +499,15 @@ async function refreshListenerAccount(){
 let lastHeartbeatAt=0;
 async function pingListening(){
  if(!listenerToken)return;
- const directPlaying=!!(directPlayer.src&&!directPlayer.paused&&!directPlayer.ended&&!document.hidden);
+ // Récompense uniquement une lecture audio réelle, qu'il s'agisse du flux
+ // direct ou d'un titre lancé dans le lecteur classique. L'onglet peut rester
+ // en arrière-plan pendant qu'un jeu s'ouvre dans un nouvel onglet.
+ const listeningNow=!!(
+  (directPlayer.src&&!directPlayer.paused&&!directPlayer.ended) ||
+  (player.src&&!player.paused&&!player.ended)
+ );
  try{
-  const d=await listenerApi('/heartbeat',{method:'POST',body:JSON.stringify({playing:directPlaying,direct:directPlaying})});
+  const d=await listenerApi('/heartbeat',{method:'POST',body:JSON.stringify({playing:listeningNow,direct:listeningNow})});
   listenerRewardsEnabled=d.rewardsEnabled===true;
   listenerPoints=Number(d.points||0);listenerSeconds=Number(d.listenedSeconds||0);
   document.getElementById('listenerAccountInfo').textContent=(document.getElementById('listenerEmail').value||'Compte auditeur')+' · '+listenerSeconds+' secondes d’écoute cumulées';
@@ -510,10 +516,13 @@ async function pingListening(){
   if(earned>0){const status=document.getElementById('listenerRewardStatus');if(status)status.textContent=earned===1?'Tu viens de gagner 1 point d’écoute.':'Tu viens de gagner '+earned+' points d’écoute.';}
  }catch(e){}
 }
-directPlayer.addEventListener('playing',()=>{pingListening();renderListenerRewards()});
-directPlayer.addEventListener('pause',()=>{pingListening();renderListenerRewards()});
-directPlayer.addEventListener('ended',()=>{pingListening();renderListenerRewards()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pingListening()});
+[directPlayer,player].forEach(audio=>{
+ audio.addEventListener('playing',()=>{pingListening();renderListenerRewards()});
+ audio.addEventListener('pause',()=>{pingListening();renderListenerRewards()});
+ audio.addEventListener('ended',()=>{pingListening();renderListenerRewards()});
+});
+// Le heartbeat continue même lorsque l'onglet radio est derrière le jeu.
+document.addEventListener('visibilitychange',()=>{pingListening()});
 loadListenerAccount();
 setInterval(pingListening,30000);
 setInterval(refreshListenerAccount,120000);
