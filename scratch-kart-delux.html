@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10120d">
+<title>Scratch Kart Delux — Ébénénews</title>
+<style>
+:root{color-scheme:dark;--gold:#e5bf45;--panel:#151914;--muted:#c5c8bb}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10150f;color:#fff;font:15px Arial,system-ui,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.top{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.brand,.hud,.actions,.touch{pointer-events:auto}.brand,.hud{background:#10150fdb;border:1px solid #6c5927;border-radius:14px;padding:10px 13px;backdrop-filter:blur(8px)}
+.brand strong{color:var(--gold);font-size:18px}.brand a{display:block;color:#f1d36d;text-decoration:none;font-size:12px;margin-top:5px}
+.hud{display:flex;gap:15px;text-align:right}.hud b{display:block;color:var(--gold);font-size:20px}
+.actions{position:fixed;top:88px;left:12px;display:flex;gap:8px;flex-wrap:wrap}
+button{border:1px solid #987b2e;background:#d9b43c;color:#17140b;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation}
+button.secondary{background:#20251d;color:#fff;border-color:#67705a}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;background:#050805a8;padding:18px}
+#overlay[hidden]{display:none}.modal{width:min(500px,100%);background:#121810f5;border:1px solid #a68b3d;border-radius:20px;padding:24px;text-align:center;box-shadow:0 20px 70px #000b}
+.modal h1{color:var(--gold);font-size:clamp(28px,6vw,42px);margin:0 0 8px}.modal p{color:var(--muted);line-height:1.55}.modal .hint{font-size:13px}
+#touchControls{position:fixed;left:0;right:0;bottom:15px;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
+.touchGroup{display:flex;gap:10px;pointer-events:auto}.touch button{width:64px;height:64px;border-radius:50%;font-size:20px;background:#111a;color:#fff;border:2px solid #e1c35b;user-select:none;-webkit-user-select:none}
+.touch button.accel{background:#b88c24;color:#111}.touch button:active{transform:scale(.94);background:#f0d26c;color:#111}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111d;padding:8px 14px;border-radius:9px;color:#fff;pointer-events:none;opacity:0;transition:opacity .2s}
+@media(max-width:700px){.top{top:8px;left:8px;right:8px}.brand,.hud{padding:8px 10px}.brand strong{font-size:15px}.hud{gap:9px}.hud b{font-size:17px}.actions{top:72px;left:8px}#touchControls{display:flex}}
+@media(hover:none){#touchControls{display:flex}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"></div>
+<div class="top">
+ <div class="brand"><strong>🏁 SCRATCH KART DELUX</strong><a href="./jeux.html">← Retour aux jeux Ébénénews</a></div>
+ <div class="hud"><div>VITESSE<b id="speed">0 km/h</b></div><div>TOUR<b id="lap">1 / 3</b></div><div>POSITION<b id="place">8 / 8</b></div></div>
+</div>
+<div class="actions"><button id="restart" class="secondary">↻ Recommencer</button><button id="camera" class="secondary">Caméra</button><button id="pause" class="secondary">Ⅱ Pause</button></div>
+<div id="overlay"><div class="modal"><h1>Scratch Kart Delux</h1><p>Première course 3D ! Affronte 7 adversaires sur le circuit Prairie.</p><p class="hint"><b>PC :</b> Z pour accélérer · S freiner · Q/D tourner · Espace déraper · C caméra · Échap pause<br><b>Téléphone :</b> utilise les boutons tactiles en bas de l’écran.</p><button id="start">DÉMARRER LA COURSE</button></div></div>
+<div id="touchControls" class="touch">
+ <div class="touchGroup"><button id="left">◀</button><button id="right">▶</button></div>
+ <div class="touchGroup"><button id="brake">▼</button><button id="accelerate" class="accel">▲</button></div>
+</div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'three';
+const root=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc7df);scene.fog=new THREE.Fog(0x9bc7df,100,230);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf5ff,0x526b37,2));
+const sun=new THREE.DirectionalLight(0xfff1cf,2.1);sun.position.set(-45,80,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const grass=mat(0x4b8c43),road=mat(0x34383b),edge=mat(0xe8e0c7),gold=mat(0xe0b72f),red=mat(0xd53b2e),blue=mat(0x2876d2),black=mat(0x151719),white=mat(0xf1eee4),green=mat(0x56aa55);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(360,260),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.3;ground.receiveShadow=true;scene.add(ground);
+const RX=58,RZ=34,ROAD=12,SEG=180;
+function ringMesh(inner,outer,y,material){
+ const positions=[],indices=[];
+ for(let i=0;i<=SEG;i++){const a=i/SEG*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
+  positions.push(Math.cos(a)*inner*RX/RX,y,Math.sin(a)*inner*RZ/RZ,Math.cos(a)*outer*RX/RX,y,Math.sin(a)*outer*RZ/RZ);
+ }
+ for(let i=0;i<SEG;i++){let n=i*2;indices.push(n,n+1,n+2,n+1,n+3,n+2)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();
+ const mesh=new THREE.Mesh(g,material);mesh.rotation.y=0;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
+// Oval road with true ellipse radii; mesh generated as a strip around the centerline.
+function ovalRoad(){
+ const p=[],idx=[];
+ for(let i=0;i<=SEG;i++){const a=i/SEG*Math.PI*2;for(const r of [1,0]){
+  const rx=RX+(r===1?ROAD/2:-ROAD/2),rz=RZ+(r===1?ROAD/2:-ROAD/2);
+  p.push(Math.cos(a)*rx,.02,Math.sin(a)*rz);
+ }}
+ for(let i=0;i<SEG;i++){let n=i*2;idx.push(n,n+1,n+2,n+1,n+3,n+2)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x34383b,side:THREE.DoubleSide,roughness:.95}));m.receiveShadow=true;scene.add(m);
+}
+ovalRoad();
+function makeRail(radiusOffset,color){
+ const points=[];for(let i=0;i<=SEG;i++){const a=i/SEG*Math.PI*2;points.push(new THREE.Vector3(Math.cos(a)*(RX+radiusOffset),.55,Math.sin(a)*(RZ+radiusOffset*.75)))}
+ const curve=new THREE.CatmullRomCurve3(points);const rail=new THREE.Mesh(new THREE.TubeGeometry(curve,SEG,.32,6,false),mat(color));rail.castShadow=true;scene.add(rail);
+}
+makeRail(ROAD/2,0xf2eee0);makeRail(-ROAD/2,0xf2eee0);
+const dashGeo=new THREE.BoxGeometry(.8,.05,4);
+for(let i=0;i<36;i++){const a=i/36*Math.PI*2;const dash=new THREE.Mesh(dashGeo,white);dash.position.set(Math.cos(a)*RX,.09,Math.sin(a)*RZ);dash.rotation.y=-a;scene.add(dash)}
+// Starting line
+const startLine=new THREE.Mesh(new THREE.BoxGeometry(1, .12, ROAD),white);startLine.position.set(RX,.12,0);startLine.rotation.y=Math.PI/2;scene.add(startLine);
+// Trees, rocks and simple scenery
+function tree(x,z,s=1){const group=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25*s,.35*s,2*s,7),mat(0x704627));trunk.position.y=s;group.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35*s,3*s,8),mat(0x205d35));crown.position.y=3*s;group.add(crown);group.position.set(x,0,z);group.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(group)}
+for(let i=0;i<62;i++){const a=i/62*Math.PI*2;const r=1.35+(i%3)*.16;tree(Math.cos(a)*RX*r,Math.sin(a)*RZ*r,.8+(i%4)*.12)}
+// Decorative grandstand
+const stand=new THREE.Mesh(new THREE.BoxGeometry(17,4,4),mat(0x6a4432));stand.position.set(-RX-14,2,0);scene.add(stand);
+for(let i=0;i<8;i++){const seat=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.3,3.8),i%2?red:blue);seat.position.set(-RX-21+i*2,4,0);scene.add(seat)}
+function makeKart(color){
+ const group=new THREE.Group();
+ const chassis=new THREE.Mesh(new THREE.BoxGeometry(1.8,.55,2.8),mat(color));chassis.position.y=.72;chassis.castShadow=true;group.add(chassis);
+ const nose=new THREE.Mesh(new THREE.BoxGeometry(1.3,.28,.8),mat(color));nose.position.set(0,1.05,1);group.add(nose);
+ const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.65,.8),black);seat.position.set(0,1.22,-.25);group.add(seat);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.38,12,10),mat(0xf0c69a));head.position.set(0,1.8,-.25);group.add(head);
+ const wheels=[];
+ for(const x of [-1,1])for(const z of [-.9,.9]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.3,14),black);w.rotation.z=Math.PI/2;w.position.set(x,.43,z);w.castShadow=true;group.add(w);wheels.push(w)}
+ group.userData.wheels=wheels;group.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(group);return group;
+}
+function pointAt(a,lane=0){const x=Math.cos(a)*RX-Math.sin(a)*lane;const z=Math.sin(a)*RZ+Math.cos(a)*lane;return new THREE.Vector3(x,0,z)}
+function headingAt(a){const tangent=new THREE.Vector3(-Math.sin(a)*RX,0,Math.cos(a)*RZ).normalize();return Math.atan2(tangent.x,tangent.z)}
+const player=makeKart(0xe5b52e);let angle=0, lane=0,speed=0,lap=1,paused=true,started=false,camMode=0,driftCharge=0,elapsed=0,finish=false;
+player.position.copy(pointAt(0,-3));player.rotation.y=headingAt(0);
+const ai=[];
+for(let i=0;i<7;i++){const kart=makeKart([0x2876d2,0xd53b2e,0x6c49b5,0x2a9b80,0xe68c2e,0xe5e5e5,0xd15d9b][i]);ai.push({mesh:kart,a:-.12-i*.105,lane:(i%3-1)*2.1,speed:19+(i%4)*1.25,lap:1,offset:i*.12})}
+const keys={left:false,right:false,accel:false,brake:false,drift:false};
+function bindHold(id,key){const el=document.getElementById(id);if(!el)return;el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
+bindHold('left','left');bindHold('right','right');bindHold('accelerate','accel');bindHold('brake','brake');
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['z','w','s','q','a','d',' ','arrowup','arrowdown','arrowleft','arrowright','escape','c'].includes(k))e.preventDefault();
+ if(k==='z'||k==='w'||k==='arrowup')keys.accel=true;if(k==='s'||k==='arrowdown')keys.brake=true;if(k==='q'||k==='a'||k==='arrowleft')keys.left=true;if(k==='d'||k==='arrowright')keys.right=true;if(k===' ')keys.drift=true;if(k==='c')cycleCamera();if(k==='escape')togglePause();
+});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='z'||k==='w'||k==='arrowup')keys.accel=false;if(k==='s'||k==='arrowdown')keys.brake=false;if(k==='q'||k==='a'||k==='arrowleft')keys.left=false;if(k==='d'||k==='arrowright')keys.right=false;if(k===' ')keys.drift=false});
+function cycleCamera(){camMode=(camMode+1)%2;toast(camMode?'Caméra rapprochée':'Caméra classique')}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,1500)}
+function togglePause(){if(!started||finish)return;paused=!paused;document.getElementById('pause').textContent=paused?'▶ Reprendre':'Ⅱ Pause';document.getElementById('overlay').hidden=!paused;if(paused){document.querySelector('.modal h1').textContent='Pause';document.querySelector('.modal p').textContent='La course est en pause.';document.getElementById('start').textContent='REPRENDRE'}else{document.getElementById('overlay').hidden=true}}
+document.getElementById('pause').onclick=togglePause;document.getElementById('camera').onclick=cycleCamera;
+function reset(){angle=0;lane=0;speed=0;lap=1;elapsed=0;finish=false;paused=true;started=false;player.position.copy(pointAt(0,-3));player.rotation.y=headingAt(0);ai.forEach((v,i)=>{v.a=-.12-i*.105;v.lap=1});document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Scratch Kart Delux';document.querySelector('.modal p').textContent='Première course 3D ! Affronte 7 adversaires sur le circuit Prairie.';document.getElementById('start').textContent='DÉMARRER LA COURSE';document.getElementById('pause').textContent='Ⅱ Pause';updateHud()}
+document.getElementById('restart').onclick=reset;
+document.getElementById('start').onclick=()=>{started=true;paused=false;document.getElementById('overlay').hidden=true};
+function updateHud(){document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(lap,3)+' / 3';const ahead=ai.filter(v=>v.lap* Math.PI*2+v.a>lap*Math.PI*2+angle).length;document.getElementById('place').textContent=(ahead+1)+' / 8'}
+function update(dt){
+ if(paused||!started||finish)return;elapsed+=dt;
+ const old=angle;
+ if(keys.accel)speed=Math.min(30,speed+17*dt);else speed=Math.max(0,speed-4.2*dt);
+ if(keys.brake)speed=Math.max(0,speed-23*dt);
+ const steering=(keys.right?1:0)-(keys.left?1:0);
+ const steerFactor=.35+Math.min(speed/22,1)*.65;
+ angle+=speed/Math.sqrt((RX*Math.sin(angle))**2+(RZ*Math.cos(angle))**2)*dt;
+ lane=THREE.MathUtils.clamp(lane+steering*dt*(keys.drift?15:10)*steerFactor,-ROAD*.39,ROAD*.39);
+ if(keys.drift&&Math.abs(steering)>.1&&speed>10){driftCharge+=dt;if(driftCharge>1.3){speed=Math.min(34,speed+7);driftCharge=0;toast('Mini-turbo !')}}else driftCharge=Math.max(0,driftCharge-dt);
+ const currentLap=Math.floor((angle%(Math.PI*2))/(Math.PI*2))+1;
+ if(angle>=Math.PI*2){lap=2; if(angle>=Math.PI*4){lap=3} if(angle>=Math.PI*6){lap=3;finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent='REJOUER';document.getElementById('start').onclick=reset}}
+ // Keep the player on the oval centerline, with a little lateral steering.
+ player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*.12;
+ player.userData.wheels.forEach(w=>w.rotation.x-=speed*dt);
+ ai.forEach((v,i)=>{v.a+=v.speed*dt/Math.sqrt((RX*Math.sin(v.a))**2+(RZ*Math.cos(v.a))**2);if(v.a>=Math.PI*2){v.a-=Math.PI*2;v.lap++}v.mesh.position.copy(pointAt(v.a,v.lane));v.mesh.position.y=.04;v.mesh.rotation.y=headingAt(v.a);v.mesh.userData.wheels.forEach(w=>w.rotation.x-=v.speed*dt)});
+ const totalPlayer=(lap-1)*Math.PI*2+(angle%(Math.PI*2));const totalAI=ai.map(v=>(v.lap-1)*Math.PI*2+v.a);document.getElementById('place').textContent=(1+totalAI.filter(x=>x>totalPlayer).length)+' / 8';
+ document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(3,Math.floor(angle/(Math.PI*2))+1)+' / 3';
+}
+function cameraUpdate(dt){const behind=camMode?8.5:12.5,height=camMode?4.5:7;const desired=player.position.clone().add(new THREE.Vector3(-Math.sin(player.rotation.y)*behind,height,-Math.cos(player.rotation.y)*behind));camera.position.lerp(desired,1-Math.pow(.001,dt));const look=player.position.clone().add(new THREE.Vector3(0,1.4,0)).add(new THREE.Vector3(Math.sin(player.rotation.y)*5,0,Math.cos(player.rotation.y)*5));camera.lookAt(look)}
+camera.position.set(0,8,-14);camera.lookAt(0,0,0);
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);cameraUpdate(dt);renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
