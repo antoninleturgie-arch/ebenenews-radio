@@ -39,3 +39,4 @@ Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. 
 ## Dernière maintenance
 
 - [Rapport du 2 décembre 2026](./MAINTENANCE-2026-12-02.md)
+- [Rapport du 20 décembre 2026](./MAINTENANCE-2026-12-20.md)
