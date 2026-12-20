@@ -16,7 +16,7 @@
 .actions{position:fixed;top:88px;left:12px;display:flex;gap:8px;flex-wrap:wrap}
 button{border:1px solid #987b2e;background:#d9b43c;color:#17140b;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation}
 button.secondary{background:#20251d;color:#fff;border-color:#67705a}
-#overlay{position:fixed;inset:0;display:grid;place-items:center;background:#050805a8;padding:18px}
+#overlay{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:#050805a8;padding:18px}
 #overlay[hidden]{display:none}.modal{width:min(500px,100%);background:#121810f5;border:1px solid #a68b3d;border-radius:20px;padding:24px;text-align:center;box-shadow:0 20px 70px #000b}
 .modal h1{color:var(--gold);font-size:clamp(28px,6vw,42px);margin:0 0 8px}.modal p{color:var(--muted);line-height:1.55}.modal .hint{font-size:13px}
 #touchControls{position:fixed;left:0;right:0;bottom:15px;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
@@ -26,12 +26,13 @@ button.secondary{background:#20251d;color:#fff;border-color:#67705a}
 @media(max-width:700px){.top{top:8px;left:8px;right:8px}.brand,.hud{padding:8px 10px}.brand strong{font-size:15px}.hud{gap:9px}.hud b{font-size:17px}.actions{top:72px;left:8px}#touchControls{display:flex}}
 @media(hover:none){#touchControls{display:flex}}
 
-#multiPanel{position:fixed;top:136px;left:12px;z-index:5;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(620px,calc(100vw - 24px));padding:9px;background:#10150fe8;border:1px solid #6c5927;border-radius:12px}
+#multiPanel{position:fixed;top:136px;left:12px;z-index:6;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(620px,calc(100vw - 24px));padding:9px;background:#10150fe8;border:1px solid #6c5927;border-radius:12px}
 #multiPanel input{width:112px;min-width:0;background:#20251d;border:1px solid #67705a;border-radius:8px;color:#fff;padding:9px;text-transform:uppercase}
 #multiStatus{font-size:12px;color:#f1d36d;min-width:110px}
 @media(max-width:700px){#multiPanel{top:126px;left:8px;right:8px;gap:5px;padding:7px}#multiPanel button{padding:9px 10px;font-size:12px}#multiStatus{width:100%;}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <div id="game"></div>
@@ -123,7 +124,7 @@ const roomCodeInput=document.getElementById('roomCode'), multiStatus=document.ge
 function setMultiStatus(s){multiStatus.textContent=s}
 function peerError(err){setMultiStatus("Connexion impossible : "+(err?.type||"erreur"));toast("Connexion multijoueur impossible")}
 function closeMultiplayer(){
- multiplayer=false;roomHost=false;myPeerId="";
+ multiplayer=false;ai.forEach(v=>v.mesh.visible=true);roomHost=false;myPeerId="";
  try{hostConnection?.close();peer?.destroy()}catch{}
  hostConnection=null;peer=null;
  remotePlayers.forEach(v=>scene.remove(v.mesh));remotePlayers.clear();
@@ -145,6 +146,8 @@ function broadcastRoom(){
  Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send({type:"state",players})});
 }
 function acceptGuest(conn){
+ const active=Object.values(peer.connections).flat().filter(c=>c.open).length;
+ if(active>7){conn.close();return}
  conn.on('data',data=>{
   if(data?.type!=="position"||!data.player)return;
   addRemoteState(data.player);broadcastRoom();
@@ -154,6 +157,7 @@ function acceptGuest(conn){
 function startHost(){
  closeMultiplayer();
  myNickname=(prompt("Ton pseudo de pilote ?","Pilote")||"Pilote").slice(0,18);
+ ai.forEach(v=>v.mesh.visible=false);
  peer=new Peer();
  peer.on('open',id=>{
   myPeerId=id;roomHost=true;multiplayer=true;roomCodeInput.value=id;
@@ -168,6 +172,7 @@ function joinHost(){
  const code=roomCodeInput.value.trim();if(!code){setMultiStatus("Entre le code du salon");return}
  closeMultiplayer();
  myNickname=(prompt("Ton pseudo de pilote ?","Pilote")||"Pilote").slice(0,18);
+ ai.forEach(v=>v.mesh.visible=false);
  peer=new Peer();
  peer.on('open',id=>{
   myPeerId=id;hostConnection=peer.connect(code,{reliable:true});
