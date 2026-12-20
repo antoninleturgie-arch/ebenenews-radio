@@ -119,7 +119,7 @@ function togglePause(){if(!started||finish)return;paused=!paused;document.getEle
 document.getElementById('pause').onclick=togglePause;document.getElementById('camera').onclick=cycleCamera;
 function reset(){angle=0;lane=0;speed=0;lap=1;elapsed=0;finish=false;paused=true;started=false;player.position.copy(pointAt(0,-3));player.rotation.y=headingAt(0);ai.forEach((v,i)=>{v.a=-.12-i*.105;v.lap=1});document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Scratch Kart Delux';document.querySelector('.modal p').textContent='Première course 3D ! Affronte 7 adversaires sur le circuit Prairie.';document.getElementById('start').textContent='DÉMARRER LA COURSE';document.getElementById('pause').textContent='Ⅱ Pause';updateHud()}
 document.getElementById('restart').onclick=reset;
-document.getElementById('start').onclick=()=>{started=true;paused=false;document.getElementById('overlay').hidden=true};
+document.getElementById('start').onclick=()=>{if(finish)reset();started=true;paused=false;document.getElementById('overlay').hidden=true};
 function updateHud(){document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(lap,3)+' / 3';const ahead=ai.filter(v=>v.lap* Math.PI*2+v.a>lap*Math.PI*2+angle).length;document.getElementById('place').textContent=(ahead+1)+' / 8'}
 function update(dt){
  if(paused||!started||finish)return;elapsed+=dt;
