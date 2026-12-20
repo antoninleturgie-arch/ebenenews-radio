@@ -51,7 +51,7 @@ button.secondary{background:#20251d;color:#fff;border-color:#67705a}
 <div id="overlay"><div class="modal"><h1>Scratch Kart Delux</h1><p>Première course 3D ! Affronte 7 adversaires sur le circuit Prairie.</p><p class="hint"><b>PC :</b> Z pour accélérer · S freiner · Q/D tourner · Espace déraper · C caméra · Échap pause<br><b>Téléphone :</b> utilise les boutons tactiles en bas de l’écran.</p><button id="start">DÉMARRER LA COURSE</button></div></div>
 <div id="touchControls" class="touch">
  <div class="touchGroup"><button id="left">◀</button><button id="right">▶</button></div>
- <div class="touchGroup"><button id="brake">▼</button><button id="accelerate" class="accel">▲</button></div>
+ <div class="touchGroup"><button id="brake">▼</button><button id="drift">DRIFT</button><button id="accelerate" class="accel">▲</button></div>
 </div>
 <div id="toast"></div>
 <script type="module">
@@ -199,11 +199,11 @@ function drawRemotePlayers(){
 for(let i=0;i<7;i++){const kart=makeKart([0x2876d2,0xd53b2e,0x6c49b5,0x2a9b80,0xe68c2e,0xe5e5e5,0xd15d9b][i]);ai.push({mesh:kart,a:-.12-i*.105,lane:(i%3-1)*2.1,speed:19+(i%4)*1.25,lap:1,offset:i*.12})}
 const keys={left:false,right:false,accel:false,brake:false,drift:false};
 function bindHold(id,key){const el=document.getElementById(id);if(!el)return;el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
-bindHold('left','left');bindHold('right','right');bindHold('accelerate','accel');bindHold('brake','brake');
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['z','w','s','q','a','d',' ','arrowup','arrowdown','arrowleft','arrowright','escape','c'].includes(k))e.preventDefault();
- if(k==='z'||k==='w'||k==='arrowup')keys.accel=true;if(k==='s'||k==='arrowdown')keys.brake=true;if(k==='q'||k==='a'||k==='arrowleft')keys.left=true;if(k==='d'||k==='arrowright')keys.right=true;if(k===' ')keys.drift=true;if(k==='c')cycleCamera();if(k==='escape')togglePause();
+bindHold('left','left');bindHold('right','right');bindHold('accelerate','accel');bindHold('brake','brake');bindHold('drift','drift');
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['z','w','s','q','a','d',' ','arrowup','arrowdown','arrowleft','arrowright','escape','c','shift'].includes(k))e.preventDefault();
+ if(k==='z'||k==='w'||k==='arrowup')keys.accel=true;if(k==='s'||k==='arrowdown')keys.brake=true;if(k==='q'||k==='a'||k==='arrowleft')keys.left=true;if(k==='d'||k==='arrowright')keys.right=true;if(k===' '||k==='shift')keys.drift=true;if(k==='c')cycleCamera();if(k==='escape')togglePause();
 });
-addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='z'||k==='w'||k==='arrowup')keys.accel=false;if(k==='s'||k==='arrowdown')keys.brake=false;if(k==='q'||k==='a'||k==='arrowleft')keys.left=false;if(k==='d'||k==='arrowright')keys.right=false;if(k===' ')keys.drift=false});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='z'||k==='w'||k==='arrowup')keys.accel=false;if(k==='s'||k==='arrowdown')keys.brake=false;if(k==='q'||k==='a'||k==='arrowleft')keys.left=false;if(k==='d'||k==='arrowright')keys.right=false;if(k===' '||k==='shift')keys.drift=false});
 function cycleCamera(){camMode=(camMode+1)%2;toast(camMode?'Caméra rapprochée':'Caméra classique')}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,1500)}
 function togglePause(){if(!started||finish)return;paused=!paused;document.getElementById('pause').textContent=paused?'▶ Reprendre':'Ⅱ Pause';document.getElementById('overlay').hidden=!paused;if(paused){document.querySelector('.modal h1').textContent='Pause';document.querySelector('.modal p').textContent='La course est en pause.';document.getElementById('start').textContent='REPRENDRE'}else{document.getElementById('overlay').hidden=true}}
@@ -218,14 +218,20 @@ function update(dt){
  if(keys.accel)speed=Math.min(30,speed+17*dt);else speed=Math.max(0,speed-4.2*dt);
  if(keys.brake)speed=Math.max(0,speed-23*dt);
  const steering=(keys.right?1:0)-(keys.left?1:0);
- const steerFactor=.35+Math.min(speed/22,1)*.65;
+ const steerFactor=.45+Math.min(speed/24,1)*.55;
+ // Direction changes are deliberately progressive: steering moves the kart across the lane
+ // and rotates its nose so the camera and wheels visibly follow the turn.
  angle+=speed/Math.sqrt((RX*Math.sin(angle))**2+(RZ*Math.cos(angle))**2)*dt;
- lane=THREE.MathUtils.clamp(lane+steering*dt*(keys.drift?15:10)*steerFactor,-ROAD*.39,ROAD*.39);
- if(keys.drift&&Math.abs(steering)>.1&&speed>10){driftCharge+=dt;if(driftCharge>1.3){speed=Math.min(34,speed+7);driftCharge=0;toast('Mini-turbo !')}}else driftCharge=Math.max(0,driftCharge-dt);
+ const turnRate=(keys.drift?5.4:3.7)*steerFactor;
+ lane=THREE.MathUtils.clamp(lane+steering*dt*turnRate,-ROAD*.40,ROAD*.40);
+ const drifting=keys.drift&&Math.abs(steering)>.1&&speed>5;
+ if(drifting){driftCharge+=dt;player.rotation.z=THREE.MathUtils.lerp(player.rotation.z,-steering*.16,Math.min(1,dt*7));}
+ else {driftCharge=Math.max(0,driftCharge-dt*1.6);player.rotation.z=THREE.MathUtils.lerp(player.rotation.z,0,Math.min(1,dt*6));}
+ if(driftCharge>=.85){speed=Math.min(34,speed+5);driftCharge=0;toast('Mini-turbo !');}
  const currentLap=Math.floor((angle%(Math.PI*2))/(Math.PI*2))+1;
  if(angle>=Math.PI*2){lap=2; if(angle>=Math.PI*4){lap=3} if(angle>=Math.PI*6){lap=3;finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent='REJOUER';document.getElementById('start').onclick=reset}}
  // Keep the player on the oval centerline, with a little lateral steering.
- player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*.12;
+ player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*(drifting?.34:.20);
  player.userData.wheels.forEach(w=>w.rotation.x-=speed*dt);networkTick(dt);drawRemotePlayers();
  ai.forEach((v,i)=>{v.a+=v.speed*dt/Math.sqrt((RX*Math.sin(v.a))**2+(RZ*Math.cos(v.a))**2);if(v.a>=Math.PI*2){v.a-=Math.PI*2;v.lap++}v.mesh.position.copy(pointAt(v.a,v.lane));v.mesh.position.y=.04;v.mesh.rotation.y=headingAt(v.a);v.mesh.userData.wheels.forEach(w=>w.rotation.x-=v.speed*dt)});
  const totalPlayer=(lap-1)*Math.PI*2+(angle%(Math.PI*2));const totalAI=ai.map(v=>(v.lap-1)*Math.PI*2+v.a);document.getElementById('place').textContent=(1+totalAI.filter(x=>x>totalPlayer).length)+' / 8';
