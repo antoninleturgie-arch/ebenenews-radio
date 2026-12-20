@@ -24,21 +24,10 @@ body[data-season-theme="gold"]{background:radial-gradient(circle at top,#25200f 
 <a class="admin-entry" href="./author-studio.html">🎙️ Studio des auteurs</a></div></section>
 <section class="card" id="seasonTheme" style="margin-top:16px">
 <h2>🎨 Ambiance et fond d’écran</h2>
-<p class="muted">Choisis une décoration et une musique d’ambiance selon la saison. Ton choix est conservé sur cet appareil.</p>
-<label for="seasonThemeSelect">Thème de la radio</label>
-<select id="seasonThemeSelect" style="width:100%;margin-top:8px;padding:12px;border-radius:10px;background:#111;color:#fff;border:1px solid #66552a">
-<option value="christmas">🎄 Noël — lumières et neige</option>
-<option value="winter">❄️ Hiver — nuit glacée</option>
-<option value="spring">🌸 Printemps — fleurs</option>
-<option value="summer">☀️ Été — coucher de soleil</option>
-<option value="halloween">🎃 Halloween — nuit mystérieuse</option>
-<option value="gold">✨ Ébène Or — thème classique</option>
-</select>
-<div id="seasonThemeDescription" class="notice">Le thème Noël est activé.</div>
-<h3>🎵 Musique du thème</h3>
-<p class="muted">Lecture volontaire : elle ne remplace pas le direct et ne démarre pas toute seule.</p>
-<audio id="seasonThemeAudio" controls preload="none" style="width:100%"></audio>
-<p id="seasonThemeTrack" class="muted" style="font-size:13px">Musique de Noël CC0 : « A Christmas ball » — TRG Banks. Domaine public, réutilisation libre.</p>
+<p class="muted">Le décor de saison s’affiche automatiquement : pas de menu à choisir.</p>
+<div id="seasonThemeDescription" class="notice">🎄 Ambiance de Noël activée automatiquement.</div>
+<p class="muted">La musique de saison est ajoutée directement au programme musical et à la liste des titres disponibles.</p>
+<div id="seasonThemeTrack" class="status">Chargement de la playlist saisonnière…</div>
 </section>
 <section class="card" style="margin-top:16px" aria-labelledby="directTitle">
 <h2 id="directTitle">Flux direct 24 h/24</h2>
@@ -184,6 +173,9 @@ async function load(){
   if(!r.ok)throw new Error('HTTP '+r.status);
   const d=await r.json();
   music=Array.isArray(d.music)?d.music.filter(m=>m&&typeof m.url==='string'&&m.url.trim()):[];
+  // La piste saisonnière fait partie de la playlist principale, au même titre que les titres validés.
+  const seasonalTrack=seasonalPlaylistTrack();
+  if(seasonalTrack&&!music.some(m=>String(m.url)===seasonalTrack.url))music.push(seasonalTrack);
   render();
   const rawAnnouncements=Array.isArray(d.announcements)?d.announcements:[];
   const arr=window.EbeneAnnouncements?window.EbeneAnnouncements.uniqueAnnouncements(rawAnnouncements):rawAnnouncements;
@@ -543,34 +535,37 @@ async function pingListening(){
 });
 // Le heartbeat continue même lorsque l'onglet radio est derrière le jeu.
 document.addEventListener('visibilitychange',()=>{pingListening()});
-const seasonThemeSelect=document.getElementById('seasonThemeSelect');
-const seasonThemeAudio=document.getElementById('seasonThemeAudio');
 const seasonThemeDescription=document.getElementById('seasonThemeDescription');
 const seasonThemeTrack=document.getElementById('seasonThemeTrack');
 const seasonalThemes={
- christmas:{label:'Noël',description:'Ambiance de Noël : rouge, vert, lumières et nuit hivernale.',audio:'https://upload.wikimedia.org/wikipedia/commons/6/67/TRG_Banks_-_A_Christmas_ball.ogg',track:'« A Christmas ball » — TRG Banks · CC0 1.0 (domaine public).'},
- winter:{label:'Hiver',description:'Une ambiance bleutée et glacée. Une sélection musicale hivernale sera ajoutée ensuite.',audio:'',track:'Aucune piste hivernale intégrée pour le moment.'},
- spring:{label:'Printemps',description:'Une ambiance florale et lumineuse. Une sélection musicale printanière sera ajoutée ensuite.',audio:'',track:'Aucune piste printanière intégrée pour le moment.'},
- summer:{label:'Été',description:'Un coucher de soleil chaleureux. Une sélection musicale estivale sera ajoutée ensuite.',audio:'',track:'Aucune piste estivale intégrée pour le moment.'},
- halloween:{label:'Halloween',description:'Une ambiance mystérieuse aux couleurs orange et violettes. Une sélection dédiée sera ajoutée ensuite.',audio:'',track:'Aucune piste Halloween intégrée pour le moment.'},
- gold:{label:'Ébène Or',description:'Le thème classique doré d’Ébénénews.',audio:'',track:'Pas de musique saisonnière pour le thème classique.'}
+ christmas:{label:'Noël',description:'🎄 Noël : décor rouge et vert, lumières chaudes et nuit enneigée.',audio:'https://upload.wikimedia.org/wikipedia/commons/6/67/TRG_Banks_-_A_Christmas_ball.ogg',name:'A Christmas ball',artist:'TRG Banks'},
+ winter:{label:'Hiver',description:'❄️ Hiver : ambiance bleue, nuit glacée et décor hivernal.',audio:'',name:'',artist:''},
+ spring:{label:'Printemps',description:'🌸 Printemps : ambiance florale, couleurs fraîches et lumière douce.',audio:'',name:'',artist:''},
+ summer:{label:'Été',description:'☀️ Été : coucher de soleil et ambiance chaleureuse.',audio:'',name:'',artist:''},
+ halloween:{label:'Halloween',description:'🎃 Halloween : ambiance mystérieuse, orange et violette.',audio:'',name:'',artist:''},
+ gold:{label:'Ébène Or',description:'✨ Ébène Or : identité classique dorée d’Ébénénews.',audio:'',name:'',artist:''}
 };
-function applySeasonTheme(){
- const key=seasonThemeSelect?.value||'christmas';
- const theme=seasonalThemes[key]||seasonalThemes.christmas;
- document.body.dataset.seasonTheme=key;
- if(seasonThemeDescription)seasonThemeDescription.textContent=theme.description;
- if(seasonThemeTrack)seasonThemeTrack.textContent=theme.track;
- if(seasonThemeAudio){
-  if(theme.audio){if(seasonThemeAudio.src!==theme.audio)seasonThemeAudio.src=theme.audio;seasonThemeAudio.hidden=false}
-  else{seasonThemeAudio.pause();seasonThemeAudio.removeAttribute('src');seasonThemeAudio.load();seasonThemeAudio.hidden=true}
- }
+function currentSeasonKey(){
+ const month=new Date().getMonth()+1;
+ if(month===12)return 'christmas';
+ if(month===1||month===2)return 'winter';
+ if(month>=3&&month<=5)return 'spring';
+ if(month>=6&&month<=8)return 'summer';
+ if(month===10)return 'halloween';
+ return 'gold';
 }
-seasonThemeSelect.value=localStorage.getItem('ebeneSeasonTheme')||'christmas';
-seasonThemeSelect.addEventListener('change',()=>{
- localStorage.setItem('ebeneSeasonTheme',seasonThemeSelect.value);
- applySeasonTheme();
-});
+function seasonalPlaylistTrack(){
+ const theme=seasonalThemes[currentSeasonKey()];
+ if(!theme?.audio)return null;
+ return {id:'seasonal-'+currentSeasonKey(),name:theme.name,artist:theme.artist,url:theme.audio,source:'seasonal-playlist'};
+}
+function applySeasonTheme(){
+ const key=currentSeasonKey();
+ const theme=seasonalThemes[key]||seasonalThemes.gold;
+ document.body.dataset.seasonTheme=key;
+ if(seasonThemeDescription)seasonThemeDescription.textContent=theme.description+' Le thème change automatiquement selon la saison.';
+ if(seasonThemeTrack)seasonThemeTrack.textContent=theme.audio?'🎵 Ajouté à la playlist : « '+theme.name+' » — '+theme.artist+'.':'La playlist de cette saison sera enrichie avec de nouveaux titres libres de droits.';
+}
 applySeasonTheme();
 loadListenerAccount();
 setInterval(pingListening,30000);
