@@ -222,16 +222,16 @@ function update(dt){
  // Direction changes are deliberately progressive: steering moves the kart across the lane
  // and rotates its nose so the camera and wheels visibly follow the turn.
  angle+=speed/Math.sqrt((RX*Math.sin(angle))**2+(RZ*Math.cos(angle))**2)*dt;
- const turnRate=(keys.drift?5.4:3.7)*steerFactor;
+ const turnRate=(keys.drift?10.5:7.5)*steerFactor;
  lane=THREE.MathUtils.clamp(lane+steering*dt*turnRate,-ROAD*.40,ROAD*.40);
- const drifting=keys.drift&&Math.abs(steering)>.1&&speed>5;
+ const drifting=keys.drift&&Math.abs(steering)>.1&&speed>3;
  if(drifting){driftCharge+=dt;player.rotation.z=THREE.MathUtils.lerp(player.rotation.z,-steering*.16,Math.min(1,dt*7));}
  else {driftCharge=Math.max(0,driftCharge-dt*1.6);player.rotation.z=THREE.MathUtils.lerp(player.rotation.z,0,Math.min(1,dt*6));}
- if(driftCharge>=.85){speed=Math.min(34,speed+5);driftCharge=0;toast('Mini-turbo !');}
+ if(driftCharge>=.65){speed=Math.min(34,speed+5);driftCharge=0;toast('Mini-turbo !');}
  const currentLap=Math.floor((angle%(Math.PI*2))/(Math.PI*2))+1;
  if(angle>=Math.PI*2){lap=2; if(angle>=Math.PI*4){lap=3} if(angle>=Math.PI*6){lap=3;finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent='REJOUER';document.getElementById('start').onclick=reset}}
  // Keep the player on the oval centerline, with a little lateral steering.
- player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*(drifting?.34:.20);
+ player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*(drifting?.72:.48);
  player.userData.wheels.forEach(w=>w.rotation.x-=speed*dt);networkTick(dt);drawRemotePlayers();
  ai.forEach((v,i)=>{v.a+=v.speed*dt/Math.sqrt((RX*Math.sin(v.a))**2+(RZ*Math.cos(v.a))**2);if(v.a>=Math.PI*2){v.a-=Math.PI*2;v.lap++}v.mesh.position.copy(pointAt(v.a,v.lane));v.mesh.position.y=.04;v.mesh.rotation.y=headingAt(v.a);v.mesh.userData.wheels.forEach(w=>w.rotation.x-=v.speed*dt)});
  const totalPlayer=(lap-1)*Math.PI*2+(angle%(Math.PI*2));const totalAI=ai.map(v=>(v.lap-1)*Math.PI*2+v.a);document.getElementById('place').textContent=(1+totalAI.filter(x=>x>totalPlayer).length)+' / 8';
