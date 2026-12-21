@@ -27,7 +27,7 @@ button.secondary{background:#20251d;color:#fff;border-color:#67705a}
 @media(hover:none){#touchControls{display:flex}}
 
 #multiPanel{position:fixed;top:136px;left:12px;z-index:6;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(620px,calc(100vw - 24px));padding:9px;background:#10150fe8;border:1px solid #6c5927;border-radius:12px}
-#multiPanel input{width:112px;min-width:0;background:#20251d;border:1px solid #67705a;border-radius:8px;color:#fff;padding:9px;text-transform:uppercase}
+#multiPanel input{width:112px;min-width:0;background:#20251d;border:1px solid #67705a;border-radius:8px;color:#fff;padding:9px;text-transform:none}
 #multiStatus{font-size:12px;color:#f1d36d;min-width:110px}
 @media(max-width:700px){#multiPanel{top:126px;left:8px;right:8px;gap:5px;padding:7px}#multiPanel button{padding:9px 10px;font-size:12px}#multiStatus{width:100%;}}
 </style>
@@ -45,6 +45,7 @@ button.secondary{background:#20251d;color:#fff;border-color:#67705a}
  <button id="hostRoom">Créer un salon</button>
  <input id="roomCode" maxlength="24" placeholder="Code salon" aria-label="Code salon">
  <button id="joinRoom" class="secondary">Rejoindre</button>
+ <button id="copyRoom" class="secondary" type="button">Copier le code</button>
  <button id="leaveRoom" class="secondary" hidden>Quitter</button>
  <span id="multiStatus">Solo · 8 adversaires IA</span>
 </div>
@@ -122,7 +123,7 @@ const remotePlayers=new Map();
 let peer=null, hostConnection=null, roomHost=false, multiplayer=false, myPeerId="", myNickname="Pilote";
 const roomCodeInput=document.getElementById('roomCode'), multiStatus=document.getElementById('multiStatus');
 function setMultiStatus(s){multiStatus.textContent=s}
-function peerError(err){setMultiStatus("Connexion impossible : "+(err?.type||"erreur"));toast("Connexion multijoueur impossible")}
+function peerError(err){setMultiStatus("Connexion impossible : "+(err?.type||"erreur"));toast("Connexion multijoueur impossible");ai.forEach(v=>v.mesh.visible=true);multiplayer=false;roomHost=false;document.getElementById('hostRoom').disabled=false;document.getElementById('joinRoom').disabled=false;roomCodeInput.disabled=false;document.getElementById('leaveRoom').hidden=true;}
 function closeMultiplayer(){
  multiplayer=false;ai.forEach(v=>v.mesh.visible=true);roomHost=false;myPeerId="";
  try{hostConnection?.close();peer?.destroy()}catch{}
@@ -142,7 +143,7 @@ function addRemoteState(p){
 function broadcastRoom(){
  if(!roomHost||!peer)return;
  const players=[{id:myPeerId,nickname:myNickname,angle,lane,speed},...Array.from(remotePlayers.entries()).map(([id,v])=>({id,nickname:v.nickname,angle:v.angle||0,lane:v.lane||0,speed:v.speed||0}))];
- Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send({type:"state",players})});
+ Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send({type:"state",players,raceStarted:started&&!paused&&!finish})});
 }
 function acceptGuest(conn){
  conn.on('open',()=>{const active=Object.values(peer.connections).flat().filter(c=>c.open).length;if(active>7){conn.send({type:"full"});conn.close();return}broadcastRoom()});
@@ -156,9 +157,9 @@ function acceptGuest(conn){
 function startHost(){
  closeMultiplayer();
  myNickname=(prompt("Ton pseudo de pilote ?","Pilote")||"Pilote").slice(0,18);
- ai.forEach(v=>v.mesh.visible=false);
  peer=new Peer();
  peer.on('open',id=>{
+  ai.forEach(v=>v.mesh.visible=false);
   myPeerId=id;roomHost=true;multiplayer=true;roomCodeInput.value=id;
   roomCodeInput.disabled=true;document.getElementById('leaveRoom').hidden=false;
   document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;
@@ -172,13 +173,13 @@ function joinHost(){
  const code=roomCodeInput.value.trim();if(!code){setMultiStatus("Entre le code du salon");return}
  closeMultiplayer();
  myNickname=(prompt("Ton pseudo de pilote ?","Pilote")||"Pilote").slice(0,18);
- ai.forEach(v=>v.mesh.visible=false);
  peer=new Peer();
  peer.on('open',id=>{
-  myPeerId=id;hostConnection=peer.connect(code,{reliable:true});
-  hostConnection.on('open',()=>{multiplayer=true;document.getElementById('leaveRoom').hidden=false;document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;roomCodeInput.disabled=true;setMultiStatus("Connecté au salon "+code)});
-  hostConnection.on('data',data=>{if(data?.type==="state")data.players.forEach(addRemoteState);if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
-  hostConnection.on('close',()=>{setMultiStatus("Hôte déconnecté")});
+  myPeerId=id;setMultiStatus("Connexion au salon…");
+  hostConnection=peer.connect(code,{reliable:true});
+  hostConnection.on('open',()=>{ai.forEach(v=>v.mesh.visible=false);multiplayer=true;document.getElementById('leaveRoom').hidden=false;document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;roomCodeInput.disabled=true;setMultiStatus("Connecté au salon "+code)});
+  hostConnection.on('data',data=>{if(data?.type==="state"){data.players.forEach(addRemoteState);if(data.raceStarted&&!started){started=true;paused=false;document.getElementById('overlay').hidden=true;}}if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
+  hostConnection.on('close',()=>{setMultiStatus("Hôte déconnecté");closeMultiplayer()});
   hostConnection.on('error',()=>setMultiStatus("Connexion au salon impossible"));
  });
  peer.on('error',peerError);
@@ -187,6 +188,12 @@ function joinHost(){
 document.getElementById('hostRoom').onclick=startHost;
 document.getElementById('joinRoom').onclick=joinHost;
 document.getElementById('leaveRoom').onclick=closeMultiplayer;
+document.getElementById('copyRoom').onclick=async()=>{
+ const code=roomCodeInput.value.trim();
+ if(!code){setMultiStatus("Crée ou rejoins un salon avant de copier");return}
+ try{await navigator.clipboard.writeText(code);setMultiStatus("Code copié : "+code);toast("Code du salon copié")}
+ catch{roomCodeInput.focus();roomCodeInput.select();setMultiStatus("Sélectionne le code puis copie-le")}
+};
 let networkTimer=0;
 function networkTick(dt){
  if(!multiplayer||!peer)return;
@@ -216,7 +223,11 @@ function togglePause(){if(!started||finish)return;paused=!paused;document.getEle
 document.getElementById('pause').onclick=togglePause;document.getElementById('camera').onclick=cycleCamera;
 function reset(){angle=0;lane=0;speed=0;lap=1;elapsed=0;finish=false;paused=true;started=false;player.position.copy(pointAt(0,-3));player.rotation.y=headingAt(0);ai.forEach((v,i)=>{v.a=-.12-i*.105;v.lap=1});hazards.forEach(h=>h.hit=false);hitCooldown=0;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Scratch Kart Delux';document.querySelector('.modal p').textContent='Première course 3D ! Affronte 7 adversaires sur le circuit Prairie.';document.getElementById('start').textContent='DÉMARRER LA COURSE';document.getElementById('pause').textContent='Ⅱ Pause';updateHud()}
 document.getElementById('restart').onclick=reset;
-document.getElementById('start').onclick=()=>{if(finish)reset();started=true;paused=false;document.getElementById('overlay').hidden=true};
+document.getElementById('start').onclick=()=>{
+ if(finish)reset();
+ started=true;paused=false;document.getElementById('overlay').hidden=true;
+ if(roomHost)broadcastRoom();
+};
 function updateHud(){document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(lap,3)+' / 3';const ahead=ai.filter(v=>v.lap* Math.PI*2+v.a>lap*Math.PI*2+angle).length;document.getElementById('place').textContent=(ahead+1)+' / 8'}
 function update(dt){
  if(paused||!started||finish){networkTick(dt);return;}elapsed+=dt;
