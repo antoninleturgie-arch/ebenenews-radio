@@ -63,7 +63,7 @@ body[data-season-theme="gold"]{background:radial-gradient(circle at top,#25200f 
 </section>
 <div class="grid">
 <section class="card"><h2>Lecteur audio</h2><div id="now" class="muted" aria-live="polite">Chargement de la bibliothèque…</div><audio id="player" preload="none"></audio><div class="controls"><button id="autoRadioButton" type="button">▶ Démarrer la radio</button></div><div class="controls"><button id="prev" disabled>⏮ Précédent</button><button id="play" disabled>▶ Lecture</button><button id="next" class="alt" disabled>Suivant ⏭</button></div><div id="status" class="status" role="status">Connexion au serveur radio…</div><div id="audioNotice" class="notice" hidden></div></section>
-<section class="card" id="newsSection"><h2>Journal parlé</h2><p class="muted">Les actualités RSS sont lues à voix haute sur cet appareil.</p><div class="controls"><button id="newsSpeak" type="button">▶ Écouter le journal</button><button id="newsStop" class="alt" type="button">■ Arrêter</button></div><div id="newsStatus" class="status" role="status">En attente des actualités.</div><h2>Annonces</h2><div id="announcements" class="list"><div class="empty">Chargement des annonces…</div></div></section>
+<!-- Les actualités et annonces automatiques sont volontairement masquées sur la page radio. -->
 </div>
 <section class="card" style="margin-top:16px"><h2>Programme musical</h2><div id="music" class="list"><div class="empty">Chargement de la bibliothèque…</div></div></section>
 <section class="card host-panel" id="hostSection" aria-labelledby="hostTitle">
@@ -177,16 +177,12 @@ async function load(){
   const seasonalTrack=seasonalPlaylistTrack();
   if(seasonalTrack&&!music.some(m=>String(m.url)===seasonalTrack.url))music.push(seasonalTrack);
   render();
-  const rawAnnouncements=Array.isArray(d.announcements)?d.announcements:[];
-  const arr=window.EbeneAnnouncements?window.EbeneAnnouncements.uniqueAnnouncements(rawAnnouncements):rawAnnouncements;
-  newsBulletinItems=arr.filter(x=>x&&typeof x.text==='string'&&x.text.trim()&&(x.kind==='auto-news'||x.source==='Le Monde')).slice(0,5).map(x=>x.text.trim());
-  document.getElementById('newsStatus').textContent=newsBulletinItems.length?newsBulletinItems.length+' actualité(s) prête(s) à être lue(s).':'Aucune actualité disponible pour le moment.';
-  const a=document.getElementById('announcements');
-  a.innerHTML=arr.length?arr.map(x=>'<div class="item"><span>'+esc(x.text||'')+'</span><small class="muted">'+esc(x.date||'')+'</small></div>').join(''):'<div class="empty">Aucune annonce pour le moment.</div>';
+  // Les annonces automatiques ne sont ni affichées ni préparées pour une lecture vocale.
+  newsBulletinItems=[];
   status.textContent=music.length?'Bibliothèque chargée. Choisis un morceau pour démarrer.':'Serveur connecté, mais aucun morceau audio utilisable n’est publié.';
  }catch(e){
   music=[];render();
-  document.getElementById('announcements').innerHTML='<div class="empty">Le serveur des annonces est indisponible. Réessaie un peu plus tard.</div>';
+  newsBulletinItems=[];
   status.textContent='Serveur radio indisponible. Aucun fichier audio local valide n’est installé ; la lecture reprendra lorsque le serveur sera de nouveau accessible.';
   audioNotice.textContent='Les anciens chemins de secours ne correspondaient pas à des fichiers audio valides. Aucun faux morceau ne sera affiché.';
   audioNotice.hidden=false;
@@ -238,8 +234,7 @@ function speakNewsBulletin(resumeRadio=false){
  u.onerror=()=>{document.getElementById('newsStatus').textContent='Erreur de synthèse vocale.';if(resumeRadio&&autoRadio&&music.length)playIndex((index+1)%music.length);else{if(resumeLibrary)player.play().catch(()=>{});if(resumeDirect)directPlayer.play().catch(()=>{})}};
  window.speechSynthesis.speak(u);
 }
-document.getElementById('newsSpeak').addEventListener('click',()=>speakNewsBulletin(false));
-document.getElementById('newsStop').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();document.getElementById('newsStatus').textContent='Lecture arrêtée.';});
+// Aucune commande de journal : la musique ne doit jamais être interrompue par les actualités.
 
 // Animateur intelligent local : interventions manuelles, jamais d'AutoDJ.
 const hostVoice=document.getElementById('hostVoice');
