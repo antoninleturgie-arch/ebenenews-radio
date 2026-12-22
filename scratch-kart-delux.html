@@ -138,7 +138,8 @@ function addRemoteState(p){
  let v=remotePlayers.get(p.id);
  if(!v){const mesh=makeKart(0x35a8ee);v={mesh,nickname:p.nickname||"Pilote"};remotePlayers.set(p.id,v)}
  v.nickname=p.nickname||"Pilote";
- v.angle=Number(p.angle)||0;v.lane=Number(p.lane)||0;v.speed=Number(p.speed)||0;
+ v.targetAngle=Number(p.angle)||0;v.targetLane=Number(p.lane)||0;v.speed=Number(p.speed)||0;
+ if(v.angle===undefined){v.angle=v.targetAngle;v.lane=v.targetLane;}
 }
 function broadcastRoom(){
  if(!roomHost||!peer)return;
@@ -202,8 +203,16 @@ function networkTick(dt){
  if(roomHost)broadcastRoom();
  else if(hostConnection?.open)hostConnection.send({type:"position",player:me});
 }
-function drawRemotePlayers(){
- remotePlayers.forEach(v=>{v.mesh.position.copy(pointAt(v.angle||0,v.lane||0));v.mesh.position.y=.04;v.mesh.rotation.y=headingAt(v.angle||0);v.mesh.userData.wheels.forEach(w=>w.rotation.x-=(v.speed||0)*.016)});
+function drawRemotePlayers(dt=.016){
+ remotePlayers.forEach(v=>{
+  // Smooth network snapshots instead of snapping remote karts between packets.
+  let da=((v.targetAngle-(v.angle||0)+Math.PI*3)%(Math.PI*2))-Math.PI;
+  v.angle=(v.angle||0)+da*Math.min(1,dt*12);
+  v.lane=THREE.MathUtils.lerp(v.lane||0,v.targetLane||0,Math.min(1,dt*12));
+  v.mesh.position.copy(pointAt(v.angle,v.lane));v.mesh.position.y=.04;
+  v.mesh.rotation.y=headingAt(v.angle);
+  v.mesh.userData.wheels.forEach(w=>w.rotation.x-=(v.speed||0)*dt);
+ });
 }
 for(let i=0;i<7;i++){const kart=makeKart([0x2876d2,0xd53b2e,0x6c49b5,0x2a9b80,0xe68c2e,0xe5e5e5,0xd15d9b][i]);ai.push({mesh:kart,a:-.12-i*.105,lane:(i%3-1)*2.1,speed:22.5+i*.78,lap:1,offset:i*.12})}
 // Obstacles on the racing line: hit them to lose speed, then dodge them on the next lap.
@@ -230,7 +239,7 @@ document.getElementById('start').onclick=()=>{
 };
 function updateHud(){document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(lap,3)+' / 3';const ahead=ai.filter(v=>v.lap* Math.PI*2+v.a>lap*Math.PI*2+angle).length;document.getElementById('place').textContent=(ahead+1)+' / 8'}
 function update(dt){
- if(paused||!started||finish){networkTick(dt);return;}elapsed+=dt;
+ if(paused||!started||finish){networkTick(dt);drawRemotePlayers(dt);return;}elapsed+=dt;
  const old=angle;
  if(keys.accel)speed=Math.min(32,speed+19*dt);else speed=Math.max(0,speed-4.2*dt);
  if(keys.brake)speed=Math.max(0,speed-23*dt);
@@ -251,7 +260,7 @@ function update(dt){
  if(angle>=Math.PI*2){lap=2; if(angle>=Math.PI*4){lap=3} if(angle>=Math.PI*6){lap=3;finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent='REJOUER';document.getElementById('start').onclick=reset}}
  // Steering moves the kart across the full width of the road; drifting makes the slide wider.
  player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*(drifting?1.05:.72);
- player.userData.wheels.forEach(w=>w.rotation.x-=speed*dt);networkTick(dt);drawRemotePlayers();
+ player.userData.wheels.forEach(w=>w.rotation.x-=speed*dt);networkTick(dt);drawRemotePlayers(dt);
  ai.forEach((v,i)=>{v.a+=v.speed*dt/Math.sqrt((RX*Math.sin(v.a))**2+(RZ*Math.cos(v.a))**2);if(v.a>=Math.PI*2){v.a-=Math.PI*2;v.lap++}v.mesh.position.copy(pointAt(v.a,v.lane));v.mesh.position.y=.04;v.mesh.rotation.y=headingAt(v.a);v.mesh.userData.wheels.forEach(w=>w.rotation.x-=v.speed*dt)});
  const totalPlayer=(lap-1)*Math.PI*2+(angle%(Math.PI*2));const totalAI=ai.map(v=>(v.lap-1)*Math.PI*2+v.a);document.getElementById('place').textContent=(1+totalAI.filter(x=>x>totalPlayer).length)+' / 8';
  document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(3,Math.floor(angle/(Math.PI*2))+1)+' / 3';
