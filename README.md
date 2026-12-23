@@ -42,3 +42,13 @@ Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. 
 - [Rapport du 20 décembre 2026](./MAINTENANCE-2026-12-20.md)
 - [Inventaire et plan de migration Val Town — 21 décembre 2026](./MIGRATION-VAL-TOWN.md)
 - [Rapport du 22 décembre 2026](./MAINTENANCE-2026-12-22.md)
+- [Rapport du 23 décembre 2026](./MAINTENANCE-2026-12-23.md)
+
+## Priorités techniques en cours
+
+1. Exporter la base Val Town, les médias et les 12 fichiers source avant l'arrêt annoncé du 10 janvier 2027.
+2. Préparer un backend de remplacement hors production et préserver les contrats API.
+3. Vérifier la connexion administrateur avec une session valide ; les tests anonymes seuls ne prouvent pas qu'une connexion fonctionne.
+4. Configurer un vrai transport audio permanent : Broadcast Control indique actuellement `audioTransport: not-configured`.
+5. Alimenter le catalogue musical serveur et renseigner le programme.
+6. Confirmer le rendu GitHub Pages dans un navigateur ; la consultation automatisée a échoué ce jour.
