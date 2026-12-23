@@ -121,11 +121,12 @@ player.position.copy(pointAt(0,-3));player.rotation.y=headingAt(0);
 const ai=[];
 const remotePlayers=new Map();
 let peer=null, hostConnection=null, roomHost=false, multiplayer=false, myPeerId="", myNickname="Pilote";
+let raceStartAt=0, lastHostPacket=0;
 const roomCodeInput=document.getElementById('roomCode'), multiStatus=document.getElementById('multiStatus');
 function setMultiStatus(s){multiStatus.textContent=s}
 function peerError(err){setMultiStatus("Connexion impossible : "+(err?.type||"erreur"));toast("Connexion multijoueur impossible");ai.forEach(v=>v.mesh.visible=true);multiplayer=false;roomHost=false;document.getElementById('hostRoom').disabled=false;document.getElementById('joinRoom').disabled=false;roomCodeInput.disabled=false;document.getElementById('leaveRoom').hidden=true;}
 function closeMultiplayer(){
- multiplayer=false;ai.forEach(v=>v.mesh.visible=true);roomHost=false;myPeerId="";
+ multiplayer=false;raceStartAt=0;lastHostPacket=0;ai.forEach(v=>v.mesh.visible=true);roomHost=false;myPeerId="";
  try{hostConnection?.close();peer?.destroy()}catch{}
  hostConnection=null;peer=null;
  remotePlayers.forEach(v=>scene.remove(v.mesh));remotePlayers.clear();
@@ -144,7 +145,7 @@ function addRemoteState(p){
 function broadcastRoom(){
  if(!roomHost||!peer)return;
  const players=[{id:myPeerId,nickname:myNickname,angle,lane,speed},...Array.from(remotePlayers.entries()).map(([id,v])=>({id,nickname:v.nickname,angle:v.angle||0,lane:v.lane||0,speed:v.speed||0}))];
- Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send({type:"state",players,raceStarted:started&&!paused&&!finish})});
+ Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send({type:"state",players,raceStarted:started&&!paused&&!finish,raceStartAt,finished:finish})});
 }
 function acceptGuest(conn){
  conn.on('open',()=>{const active=Object.values(peer.connections).flat().filter(c=>c.open).length;if(active>7){conn.send({type:"full"});conn.close();return}broadcastRoom()});
@@ -179,7 +180,7 @@ function joinHost(){
   myPeerId=id;setMultiStatus("Connexion au salon…");
   hostConnection=peer.connect(code,{reliable:true});
   hostConnection.on('open',()=>{ai.forEach(v=>v.mesh.visible=false);multiplayer=true;document.getElementById('leaveRoom').hidden=false;document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;roomCodeInput.disabled=true;setMultiStatus("Connecté au salon "+code)});
-  hostConnection.on('data',data=>{if(data?.type==="state"){data.players.forEach(addRemoteState);if(data.raceStarted&&!started){started=true;paused=false;document.getElementById('overlay').hidden=true;}}if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
+  hostConnection.on('data',data=>{if(data?.type==="state"){lastHostPacket=performance.now();data.players.forEach(addRemoteState);if(data.raceStarted&&!started){started=true;paused=false;raceStartAt=data.raceStartAt||Date.now();document.getElementById('overlay').hidden=true;}if(data.finished&&!finish){finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='La course est terminée chez l’hôte.';document.getElementById('start').textContent='REJOUER';}}if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
   hostConnection.on('close',()=>{setMultiStatus("Hôte déconnecté");closeMultiplayer()});
   hostConnection.on('error',()=>setMultiStatus("Connexion au salon impossible"));
  });
@@ -198,7 +199,7 @@ document.getElementById('copyRoom').onclick=async()=>{
 let networkTimer=0;
 function networkTick(dt){
  if(!multiplayer||!peer)return;
- networkTimer+=dt;if(networkTimer<.10)return;networkTimer=0;
+ networkTimer+=dt;if(networkTimer<.08)return;networkTimer=0;
  const me={id:myPeerId,nickname:myNickname,angle,lane,speed};
  if(roomHost)broadcastRoom();
  else if(hostConnection?.open)hostConnection.send({type:"position",player:me});
@@ -234,7 +235,7 @@ function reset(){angle=0;lane=0;speed=0;lap=1;elapsed=0;finish=false;paused=true
 document.getElementById('restart').onclick=reset;
 document.getElementById('start').onclick=()=>{
  if(finish)reset();
- started=true;paused=false;document.getElementById('overlay').hidden=true;
+ started=true;paused=false;if(roomHost)raceStartAt=Date.now();document.getElementById('overlay').hidden=true;
  if(roomHost)broadcastRoom();
 };
 function updateHud(){document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(lap,3)+' / 3';const ahead=ai.filter(v=>v.lap* Math.PI*2+v.a>lap*Math.PI*2+angle).length;document.getElementById('place').textContent=(ahead+1)+' / 8'}
