@@ -43,6 +43,7 @@ Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. 
 - [Inventaire et plan de migration Val Town — 21 décembre 2026](./MIGRATION-VAL-TOWN.md)
 - [Rapport du 22 décembre 2026](./MAINTENANCE-2026-12-22.md)
 - [Rapport du 23 décembre 2026](./MAINTENANCE-2026-12-23.md)
+- [Rapport du 24 décembre 2026](./MAINTENANCE-2026-12-24.md)
 
 ## Priorités techniques en cours
 
