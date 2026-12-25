@@ -139,7 +139,7 @@ function addRemoteState(p){
  let v=remotePlayers.get(p.id);
  if(!v){const mesh=makeKart(0x35a8ee);v={mesh,nickname:p.nickname||"Pilote"};remotePlayers.set(p.id,v)}
  v.nickname=p.nickname||"Pilote";
- v.targetAngle=Number(p.angle)||0;v.targetLane=Number(p.lane)||0;v.speed=Number(p.speed)||0;v.lap=Math.max(1,Number(p.lap)||1);v.finished=!!p.finished;
+ v.targetAngle=Number(p.angle)||0;v.targetLane=Number(p.lane)||0;v.speed=Number(p.speed)||0;v.lap=Math.max(1,Number(p.lap)||1);v.finished=!!p.finished;v.lastSeen=performance.now();
  if(v.angle===undefined){v.angle=v.targetAngle;v.lane=v.targetLane;}
 }
 function broadcastRoom(){
@@ -180,7 +180,7 @@ function joinHost(){
   myPeerId=id;setMultiStatus("Connexion au salon…");
   hostConnection=peer.connect(code,{reliable:true});
   hostConnection.on('open',()=>{ai.forEach(v=>v.mesh.visible=false);multiplayer=true;document.getElementById('leaveRoom').hidden=false;document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;roomCodeInput.disabled=true;setMultiStatus("Connecté au salon "+code)});
-  hostConnection.on('data',data=>{if(data?.type==="state"){lastHostPacket=performance.now();data.players.forEach(addRemoteState);if(data.raceStarted){if(!started){started=true;raceStartAt=data.raceStartAt||Date.now();}paused=false;document.getElementById('overlay').hidden=true;}else if(started&&!data.finished&&data.racePaused){paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Pause';document.querySelector('.modal p').textContent='L’hôte a mis la course en pause.';document.getElementById('start').textContent='EN ATTENTE';}if(data.finished&&!finish){finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='La course est terminée chez l’hôte.';document.getElementById('start').textContent='REJOUER';}}if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
+  hostConnection.on('data',data=>{if(data?.type==="state"){lastHostPacket=performance.now();data.players.forEach(addRemoteState);if(data.raceStarted){if(!started){started=true;raceStartAt=data.raceStartAt||Date.now();}else if(data.raceStartAt)raceStartAt=data.raceStartAt;paused=false;document.getElementById('overlay').hidden=true};else if(started&&!data.finished&&data.racePaused){paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Pause';document.querySelector('.modal p').textContent='L’hôte a mis la course en pause.';document.getElementById('start').textContent='EN ATTENTE';}if(data.finished&&!finish){finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='La course est terminée chez l’hôte.';document.getElementById('start').textContent='REJOUER';}}if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
   hostConnection.on('close',()=>{setMultiStatus("Hôte déconnecté");closeMultiplayer()});
   hostConnection.on('error',()=>setMultiStatus("Connexion au salon impossible"));
  });
@@ -199,13 +199,14 @@ document.getElementById('copyRoom').onclick=async()=>{
 let networkTimer=0;
 function networkTick(dt){
  if(!multiplayer||!peer)return;
- networkTimer+=dt;if(networkTimer<.08)return;networkTimer=0;
+ networkTimer+=dt;if(networkTimer<.05)return;networkTimer=0;
  const me={id:myPeerId,nickname:myNickname,angle,lane,speed,lap,finished:finish};
  if(roomHost)broadcastRoom();
  else if(hostConnection?.open)hostConnection.send({type:"position",player:me});
 }
 function drawRemotePlayers(dt=.016){
- remotePlayers.forEach(v=>{
+ remotePlayers.forEach((v,id)=>{
+  if(v.lastSeen && performance.now()-v.lastSeen>12000){scene.remove(v.mesh);remotePlayers.delete(id);return;}
   // Smooth network snapshots instead of snapping remote karts between packets.
   let da=((v.targetAngle-(v.angle||0)+Math.PI*3)%(Math.PI*2))-Math.PI;
   v.angle=(v.angle||0)+da*Math.min(1,dt*12);
@@ -236,12 +237,14 @@ document.getElementById('restart').onclick=reset;
 document.getElementById('start').onclick=()=>{
  if(multiplayer&&!roomHost){toast("Attends l’hôte pour démarrer");return;}
  if(finish)reset();
- started=true;paused=false;if(roomHost)raceStartAt=Date.now();document.getElementById('overlay').hidden=true;
- if(roomHost)broadcastRoom();
+ started=true;paused=false;if(roomHost)raceStartAt=Date.now()+3500;document.getElementById('overlay').hidden=true;
+ if(roomHost){setMultiStatus("Départ dans 3 secondes…");broadcastRoom();setTimeout(()=>{if(multiplayer&&roomHost&&started&&!paused)setMultiStatus("Course en cours · salon actif")},3600);}
 };
 function updateHud(){document.getElementById('speed').textContent=Math.round(speed*5)+' km/h';document.getElementById('lap').textContent=Math.min(lap,3)+' / 3';const ahead=ai.filter(v=>v.lap* Math.PI*2+v.a>lap*Math.PI*2+angle).length;document.getElementById('place').textContent=(ahead+1)+' / 8'}
 function update(dt){
- if(paused||!started||finish){networkTick(dt);drawRemotePlayers(dt);return;}elapsed+=dt;
+ if(paused||!started||finish){networkTick(dt);drawRemotePlayers(dt);return;}
+ if(multiplayer && raceStartAt && Date.now()<raceStartAt){networkTick(dt);drawRemotePlayers(dt);return;}
+ elapsed+=dt;
  const old=angle;
  if(keys.accel)speed=Math.min(32,speed+19*dt);else speed=Math.max(0,speed-4.2*dt);
  if(keys.brake)speed=Math.max(0,speed-23*dt);
@@ -259,7 +262,8 @@ function update(dt){
  hitCooldown=Math.max(0,hitCooldown-dt);
  if(hitCooldown===0){for(const h of hazards){let da=Math.abs(((angle-h.a+Math.PI*3)%(Math.PI*2))-Math.PI);if(da<.055&&Math.abs(lane-h.lane)<2.1){speed=Math.max(4,speed*.48);hitCooldown=1.1;toast('Obstacle ! Ralentissement');break}}}
  const currentLap=Math.floor((angle%(Math.PI*2))/(Math.PI*2))+1;
- if(angle>=Math.PI*2){lap=2; if(angle>=Math.PI*4){lap=3} if(angle>=Math.PI*6){lap=3;finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent='REJOUER';document.getElementById('start').onclick=reset}}
+ lap=Math.min(3,Math.floor(angle/(Math.PI*2))+1);
+ if(angle>=Math.PI*6 && (!multiplayer||roomHost)){finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent='REJOUER';}
  // Steering moves the kart across the full width of the road; drifting makes the slide wider.
  player.position.copy(pointAt(angle,lane));player.position.y=.04;player.rotation.y=headingAt(angle)+steering*(drifting?1.05:.72);
  player.userData.wheels.forEach(w=>w.rotation.x-=speed*dt);networkTick(dt);drawRemotePlayers(dt);
