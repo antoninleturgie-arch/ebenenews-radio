@@ -135,7 +135,7 @@ const now=document.getElementById('now');
 const status=document.getElementById('status');
 const audioNotice=document.getElementById('audioNotice');
 const controls=['prev','play','next'].map(id=>document.getElementById(id));
-let music=[],index=-1,autoRadio=false,firstRadioIntro=true,newsBulletinItems=[],tracksSinceNews=0;
+let music=[],index=-1,autoRadio=false,firstRadioIntro=true;
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function setControls(){controls.forEach(b=>b.disabled=music.length===0)}
 function render(){
@@ -177,12 +177,9 @@ async function load(){
   const seasonalTrack=seasonalPlaylistTrack();
   if(seasonalTrack&&!music.some(m=>String(m.url)===seasonalTrack.url))music.push(seasonalTrack);
   render();
-  // Les annonces automatiques ne sont ni affichées ni préparées pour une lecture vocale.
-  newsBulletinItems=[];
-  status.textContent=music.length?'Bibliothèque chargée. Choisis un morceau pour démarrer.':'Serveur connecté, mais aucun morceau audio utilisable n’est publié.';
+    status.textContent=music.length?'Bibliothèque chargée. Choisis un morceau pour démarrer.':'Serveur connecté, mais aucun morceau audio utilisable n’est publié.';
  }catch(e){
   music=[];render();
-  newsBulletinItems=[];
   status.textContent='Serveur radio indisponible. Aucun fichier audio local valide n’est installé ; la lecture reprendra lorsque le serveur sera de nouveau accessible.';
   audioNotice.textContent='Les anciens chemins de secours ne correspondaient pas à des fichiers audio valides. Aucun faux morceau ne sera affiché.';
   audioNotice.hidden=false;
@@ -196,45 +193,7 @@ player.addEventListener('play',()=>{document.getElementById('play').textContent=
 player.addEventListener('ended',()=>{if(!autoRadio||!music.length)return;playIndex((index+1)%music.length)});
 player.addEventListener('error',()=>{if(player.src){status.textContent='Le fichier audio sélectionné ne peut pas être lu.';audioNotice.textContent='Vérifie le lien et le contenu du fichier audio sur le serveur.';audioNotice.hidden=false}});
 
-// Journal parlé automatique côté auditeur : actualités publiées par le flux RSS.
-function speakNewsBulletin(resumeRadio=false){
- if(!newsBulletinItems.length){document.getElementById('newsStatus').textContent='Aucune actualité RSS à lire.';if(resumeRadio&&autoRadio&&music.length)playIndex((index+1)%music.length);return}
- if(!('speechSynthesis' in window)){document.getElementById('newsStatus').textContent='La lecture vocale n’est pas prise en charge par ce navigateur.';if(resumeRadio&&autoRadio&&music.length)playIndex((index+1)%music.length);return}
- const resumeDirect=!!(directPlayer.src&&!directPlayer.paused);
- const resumeLibrary=!!(player.src&&!player.paused);
- if(resumeDirect)directPlayer.pause();
- if(resumeLibrary)player.pause();
- window.speechSynthesis.cancel();
- const openings=[
-  'Bonjour à toutes et à tous. Voici les dernières informations sur Ébénénews 72.8.',
-  'C’est l’heure de votre point actualité sur Ébénénews 72.8.',
-  'On fait une pause dans la programmation pour retrouver les nouvelles du jour.',
-  'Bienvenue dans le journal d’Ébénénews 72.8. Voici ce qu’il faut retenir.'
- ];
- const closings=[
-  'C’était votre journal. Merci de votre fidélité et bonne écoute.',
-  'Voilà pour les informations. On reprend la programmation sur Ébénénews 72.8.',
-  'Vous êtes à l’écoute d’Ébénénews 72.8. À très vite pour un nouveau point.',
-  'Merci d’avoir suivi ce journal. Restez avec nous.'
- ];
- const pick=a=>a[Math.floor(Math.random()*a.length)];
- const text=pick(openings)+' '+newsBulletinItems.map((s,i)=>'Information '+(i+1)+'. '+s).join(' ')+' '+pick(closings);
- const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';u.rate=.94;u.pitch=.95;
- const voices=window.speechSynthesis.getVoices();u.voice=voices.find(v=>/^fr(-|_)/i.test(v.lang))||null;
- document.getElementById('newsStatus').textContent='Journal en cours de lecture. La musique est mise en pause.';
- const resume=()=>{
-  document.getElementById('newsStatus').textContent='Journal terminé.';
-  if(resumeRadio&&autoRadio&&music.length)playIndex((index+1)%music.length);
-  else {
-   if(resumeLibrary)player.play().catch(()=>{});
-   if(resumeDirect)directPlayer.play().catch(()=>{});
-  }
- };
- u.onend=resume;
- u.onerror=()=>{document.getElementById('newsStatus').textContent='Erreur de synthèse vocale.';if(resumeRadio&&autoRadio&&music.length)playIndex((index+1)%music.length);else{if(resumeLibrary)player.play().catch(()=>{});if(resumeDirect)directPlayer.play().catch(()=>{})}};
- window.speechSynthesis.speak(u);
-}
-// Aucune commande de journal : la musique ne doit jamais être interrompue par les actualités.
+// Aucun journal parlé sur la page radio : les actualités ne doivent pas interrompre la musique.
 
 // Animateur intelligent local : interventions manuelles, jamais d'AutoDJ.
 const hostVoice=document.getElementById('hostVoice');
