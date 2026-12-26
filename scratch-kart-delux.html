@@ -151,7 +151,9 @@ function acceptGuest(conn){
  conn.on('open',()=>{const active=Object.values(peer.connections).flat().filter(c=>c.open).length;if(active>7){conn.send({type:"full"});conn.close();return}broadcastRoom()});
  conn.on('data',data=>{
   if(data?.type!=="position"||!data.player)return;
-  addRemoteState(data.player);broadcastRoom();
+  // Keep the host as the single relay: the regular 20 Hz tick sends one
+  // consolidated snapshot to everyone, avoiding packet storms with many guests.
+  addRemoteState(data.player);
  });
  conn.on('close',()=>{const v=remotePlayers.get(conn.peer);if(v){scene.remove(v.mesh);remotePlayers.delete(conn.peer)}broadcastRoom()});
  conn.on('error',()=>setMultiStatus("Erreur de connexion avec un joueur"));
@@ -180,7 +182,31 @@ function joinHost(){
   myPeerId=id;setMultiStatus("Connexion au salon…");
   hostConnection=peer.connect(code,{reliable:true});
   hostConnection.on('open',()=>{ai.forEach(v=>v.mesh.visible=false);multiplayer=true;document.getElementById('leaveRoom').hidden=false;document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;roomCodeInput.disabled=true;setMultiStatus("Connecté au salon "+code)});
-  hostConnection.on('data',data=>{if(data?.type==="state"){lastHostPacket=performance.now();data.players.forEach(addRemoteState);if(data.raceStarted){if(!started){started=true;raceStartAt=data.raceStartAt||Date.now();}else if(data.raceStartAt)raceStartAt=data.raceStartAt;paused=false;document.getElementById('overlay').hidden=true}else if(started&&!data.finished&&data.racePaused){paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Pause';document.querySelector('.modal p').textContent='L’hôte a mis la course en pause.';document.getElementById('start').textContent='EN ATTENTE';}if(data.finished&&!finish){finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent='La course est terminée chez l’hôte.';document.getElementById('start').textContent='REJOUER';}}if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}});
+  hostConnection.on('data',data=>{
+   if(data?.type==="state"){
+    lastHostPacket=performance.now();
+    (data.players||[]).forEach(addRemoteState);
+    if(data.raceStarted){
+     started=true;
+     if(data.raceStartAt)raceStartAt=data.raceStartAt;
+     paused=false;
+     document.getElementById('overlay').hidden=true;
+     setMultiStatus(Date.now()<raceStartAt?"Départ synchronisé…":"Course en cours · connecté");
+    }else if(started&&!data.finished&&data.racePaused){
+     paused=true;document.getElementById('overlay').hidden=false;
+     document.querySelector('.modal h1').textContent='Pause';
+     document.querySelector('.modal p').textContent='L’hôte a mis la course en pause.';
+     document.getElementById('start').textContent='EN ATTENTE';
+    }
+    if(data.finished&&!finish){
+     finish=true;paused=true;document.getElementById('overlay').hidden=false;
+     document.querySelector('.modal h1').textContent='Course terminée !';
+     document.querySelector('.modal p').textContent='La course est terminée chez l’hôte.';
+     document.getElementById('start').textContent='REJOUER';
+    }
+   }
+   if(data?.type==="full"){setMultiStatus("Salon complet (8 pilotes)");closeMultiplayer()}
+  });
   hostConnection.on('close',()=>{setMultiStatus("Hôte déconnecté");closeMultiplayer()});
   hostConnection.on('error',()=>setMultiStatus("Connexion au salon impossible"));
  });
@@ -199,6 +225,17 @@ document.getElementById('copyRoom').onclick=async()=>{
 let networkTimer=0;
 function networkTick(dt){
  if(!multiplayer||!peer)return;
+ // A guest pauses safely if the host relay disappears instead of driving a
+ // stale multiplayer race while believing the room is still live.
+ if(!roomHost&&lastHostPacket&&performance.now()-lastHostPacket>6000){
+  paused=true;
+  setMultiStatus("Hôte injoignable · course mise en pause");
+  document.getElementById('overlay').hidden=false;
+  document.querySelector('.modal h1').textContent='Connexion perdue';
+  document.querySelector('.modal p').textContent='La connexion avec l’hôte est interrompue. Quitte puis rejoins le salon pour reprendre.';
+  document.getElementById('start').textContent='EN ATTENTE';
+  lastHostPacket=0;
+ }
  networkTimer+=dt;if(networkTimer<.05)return;networkTimer=0;
  const me={id:myPeerId,nickname:myNickname,angle,lane,speed,lap,finished:finish};
  if(roomHost)broadcastRoom();
