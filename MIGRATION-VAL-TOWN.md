@@ -1,6 +1,6 @@
 # Migration Ébénénews hors Val Town
 
-Dernière inspection : **21 décembre 2026**.
+Dernière inspection : **27 décembre 2026**.\n\nDernier contrôle : le dépôt GitHub contient le commit multijoueur `1990942` ; Val Town expose toujours 12 fichiers, 9 blobs et une base SQLite active. L'inventaire détaillé du 27 décembre est dans [MAINTENANCE-2026-12-27.md](./MAINTENANCE-2026-12-27.md). Aucun export complet hors plateforme n'a encore été créé.
 
 ## Échéance confirmée
 
