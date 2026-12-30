@@ -265,7 +265,7 @@ for(let i=0;i<7;i++){const kart=makeKart([0x2876d2,0xd53b2e,0x6c49b5,0x2a9b80,0x
 // Obstacles on the racing line: hit them to lose speed, then dodge them on the next lap.
 const hazards=[];
 for(let i=0;i<9;i++){const a=.42+i*.66,laneOffset=[-3.7,0,3.7][i%3];const mesh=new THREE.Mesh(new THREE.ConeGeometry(.9,2.1,8),mat(i%2?0xe34a32:0xf0c13b));mesh.position.copy(pointAt(a,laneOffset));mesh.position.y=1;mesh.rotation.z=Math.PI;scene.add(mesh);hazards.push({a,lane:laneOffset,mesh,hit:false})}
-let hitCooldown=0;
+let hitCooldown=0,playerCollisionCooldown=0;
 const keys={left:false,right:false,accel:false,brake:false,drift:false};
 function bindHold(id,key){const el=document.getElementById(id);if(!el)return;el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
 bindHold('left','left');bindHold('right','right');bindHold('accelerate','accel');bindHold('brake','brake');bindHold('drift','drift');
@@ -306,6 +306,25 @@ function update(dt){
  if(driftCharge>=.65){speed=Math.min(36,speed+7);driftCharge=0;toast('Mini-turbo !');}
  hitCooldown=Math.max(0,hitCooldown-dt);
  if(hitCooldown===0){for(const h of hazards){let da=Math.abs(((angle-h.a+Math.PI*3)%(Math.PI*2))-Math.PI);if(da<.055&&Math.abs(lane-h.lane)<2.1){speed=Math.max(4,speed*.48);hitCooldown=1.1;toast('Obstacle ! Ralentissement');break}}}
+ // Collisions locales déterministes : chaque pilote applique le choc à son propre kart.
+ // Le contrôle par délai évite qu'un même contact ralentisse le kart à chaque image.
+ playerCollisionCooldown=Math.max(0,playerCollisionCooldown-dt);
+ if(multiplayer&&playerCollisionCooldown===0){
+  for(const [id,v] of remotePlayers){
+   if(!v||!v.mesh.visible)continue;
+   const da=Math.abs(((angle-(v.targetAngle??v.angle??0)+Math.PI*3)%(Math.PI*2))-Math.PI);
+   const longitudinal=da*46;
+   const lateral=Math.abs(lane-(v.targetLane??v.lane??0));
+   if(longitudinal<2.9&&lateral<2.15){
+    speed=Math.max(5,speed*.68);
+    const side=lane>=(v.targetLane??v.lane??0)?1:-1;
+    lane=THREE.MathUtils.clamp(lane+side*1.15,-16,16);
+    playerCollisionCooldown=1.05;
+    toast('Contact avec '+(v.nickname||'un pilote')+' !');
+    break;
+   }
+  }
+ }
  const currentLap=Math.floor((angle%(Math.PI*2))/(Math.PI*2))+1;
  lap=Math.min(3,Math.floor(angle/(Math.PI*2))+1);
  if(angle>=Math.PI*6 && !finish){finish=true;paused=true;document.getElementById('overlay').hidden=false;document.querySelector('.modal h1').textContent='Course terminée !';document.querySelector('.modal p').textContent=multiplayer?'Tu as terminé ! Les autres pilotes peuvent continuer leur course.':'Bravo ! Tu as terminé la première course de Scratch Kart Delux.';document.getElementById('start').textContent=multiplayer?'EN ATTENTE':'REJOUER';}
