@@ -48,12 +48,16 @@ Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. 
 - [Rapport du 27 décembre 2026](./MAINTENANCE-2026-12-27.md)
 - [Rapport du 28 décembre 2026](./MAINTENANCE-2026-12-28.md)
 - [Rapport du 29 décembre 2026](./MAINTENANCE-2026-12-29.md)
+- [Rapport du 30 décembre 2026](./MAINTENANCE-2026-12-30.md)
+- [Rapport du 31 décembre 2026](./MAINTENANCE-2026-12-31.md)
 
 ## Priorités techniques en cours
 
-1. Exporter la base Val Town, les médias et les 12 fichiers source avant l'arrêt annoncé du 10 janvier 2027.
+1. **Critique** — exporter la base Val Town, les médias et les 12 fichiers source avant l'arrêt annoncé du 10 janvier 2027 ; vérifier une sauvegarde hors plateforme.
 2. Préparer un backend de remplacement hors production et préserver les contrats API.
-3. Vérifier la connexion administrateur avec une session valide ; les tests anonymes seuls ne prouvent pas qu'une connexion fonctionne.
-4. Configurer un vrai transport audio permanent : Broadcast Control indique actuellement `audioTransport: not-configured`.
-5. Alimenter le catalogue musical serveur et renseigner le programme.
-6. Confirmer le rendu GitHub Pages dans un navigateur ; la consultation automatisée a échoué ce jour.
+3. Corriger la route Val Town `/site` : elle renvoie encore les actualités et un programme de flashs horaires, alors que la page radio GitHub masque déjà la section actualités.
+4. Vérifier la connexion administrateur avec une session valide ; les tests anonymes seuls ne prouvent pas qu'une connexion fonctionne.
+5. Configurer un vrai transport audio permanent : l'interface indique actuellement qu'aucun flux permanent n'est configuré.
+6. Alimenter le catalogue musical serveur et renseigner le programme.
+7. Rendre les statistiques auteur mesurables : la table `radio_author_listening` ne contenait aucune ligne lors du contrôle du 31 décembre.
+8. Confirmer le rendu GitHub Pages dans un navigateur ; la consultation automatisée a échoué ce jour.
