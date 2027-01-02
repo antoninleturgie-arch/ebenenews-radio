@@ -51,6 +51,7 @@ Les fichiers du dossier `music/` doivent être de vrais fichiers audio valides. 
 - [Rapport du 30 décembre 2026](./MAINTENANCE-2026-12-30.md)
 - [Rapport du 31 décembre 2026](./MAINTENANCE-2026-12-31.md)
 - [Rapport du 1er janvier 2027](./MAINTENANCE-2027-01-01.md)
+- [Rapport du 2 janvier 2027](./MAINTENANCE-2027-01-02.md)
 
 ## Priorités techniques en cours
 
