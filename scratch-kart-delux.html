@@ -140,13 +140,16 @@ function addRemoteState(p){
  let v=remotePlayers.get(p.id);
  if(!v){const mesh=makeKart(0x35a8ee);v={mesh,nickname:p.nickname||"Pilote"};remotePlayers.set(p.id,v)}
  v.nickname=p.nickname||"Pilote";
- const sequence=Number(p.sequence);if(Number.isFinite(sequence)&&sequence<=(v.lastSequence??-1))return;\n if(Number.isFinite(sequence))v.lastSequence=sequence;\n v.targetAngle=Number(p.angle)||0;v.targetLane=Number(p.lane)||0;v.speed=Number(p.speed)||0;v.lap=Math.max(1,Number(p.lap)||1);v.finished=!!p.finished;v.lastSeen=performance.now();
+ const sequence=Number(p.sequence);if(Number.isFinite(sequence)&&sequence<=(v.lastSequence??-1))return;
+ if(Number.isFinite(sequence))v.lastSequence=sequence;
+ v.targetAngle=Number(p.angle)||0;v.targetLane=Number(p.lane)||0;v.speed=Number(p.speed)||0;v.lap=Math.max(1,Number(p.lap)||1);v.finished=!!p.finished;v.lastSeen=performance.now();
  if(v.angle===undefined){v.angle=v.targetAngle;v.lane=v.targetLane;}
 }
 function broadcastRoom(){
  if(!roomHost||!peer)return;
  const players=[{id:myPeerId,nickname:myNickname,angle,lane,speed,lap,finished:finish},...Array.from(remotePlayers.entries()).map(([id,v])=>({id,nickname:v.nickname,angle:Number.isFinite(v.targetAngle)?v.targetAngle:(v.angle||0),lane:Number.isFinite(v.targetLane)?v.targetLane:(v.lane||0),speed:v.speed||0,lap:v.lap||1,finished:!!v.finished}))];
- const packet={type:"state",sequence:++outgoingSequence,players,raceStarted:started&&!paused&&!finish,raceStartAt,hostNow:Date.now(),racePaused:paused&&!finish,raceFinished:finish};\n Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send(packet)});
+ const packet={type:"state",sequence:++outgoingSequence,players,raceStarted:started&&!paused&&!finish,raceStartAt,hostNow:Date.now(),racePaused:paused&&!finish,raceFinished:finish};
+ Object.values(peer.connections).flat().forEach(conn=>{if(conn.open)conn.send(packet)});
 }
 function acceptGuest(conn){
  conn.on('open',()=>{const active=Object.values(peer.connections).flat().filter(c=>c.open).length;if(active>7){conn.send({type:"full"});conn.close();return}broadcastRoom()});
@@ -194,6 +197,8 @@ function joinHost(){
   hostConnection.on('open',()=>{lastHostPacket=performance.now();ai.forEach(v=>v.mesh.visible=false);multiplayer=true;document.getElementById('leaveRoom').hidden=false;document.getElementById('hostRoom').disabled=true;document.getElementById('joinRoom').disabled=true;roomCodeInput.disabled=true;setMultiStatus("Connecté au salon "+code)});
   hostConnection.on('data',data=>{
    if(data?.type==="state"){
+    const sequence=Number(data.sequence);if(Number.isFinite(sequence)&&sequence<=lastHostSequence)return;
+    if(Number.isFinite(sequence))lastHostSequence=sequence;
     lastHostPacket=performance.now();
     if(Number.isFinite(Number(data.hostNow)))hostClockOffset=Number(data.hostNow)-Date.now();
     (data.players||[]).forEach(addRemoteState);
@@ -246,10 +251,10 @@ function networkTick(dt){
   document.getElementById('start').textContent='EN ATTENTE';
   lastHostPacket=0;
  }
- networkTimer+=dt;if(networkTimer<.05)return;networkTimer=0;
+ networkTimer+=dt;if(networkTimer<.05)return;networkTimer%=.05;
  const me={id:myPeerId,nickname:myNickname,angle,lane,speed,lap,finished:finish};
  if(roomHost)broadcastRoom();
- else if(hostConnection?.open)hostConnection.send({type:"position",player:me});
+ else if(hostConnection?.open)hostConnection.send({type:"position",sequence:++outgoingSequence,player:me});
 }
 function drawRemotePlayers(dt=.016){
  remotePlayers.forEach((v,id)=>{
